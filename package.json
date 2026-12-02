@@ -1,0 +1,28 @@
+{
+  "name": "shipped",
+  "private": true,
+  "packageManager": "pnpm@10.18.3",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @shipped/web --filter @shipped/worker dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "db:up": "docker compose -f deploy/compose/compose.yaml up -d --wait",
+    "db:down": "docker compose -f deploy/compose/compose.yaml down",
+    "db:generate": "pnpm --filter @shipped/db generate",
+    "db:migrate": "pnpm --filter @shipped/db migrate"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,82 @@
+# Shipped
+
+Planning that computes status from what merged and shipped. One instance per customer:
+a Next.js web app, a worker and a Postgres database, all from one image.
+
+## Layout
+
+| Path             | What it is                                                                       |
+| ---------------- | -------------------------------------------------------------------------------- |
+| `apps/web`       | Next.js app: UI, API routes, health checks. Later the MCP endpoint and webhooks. |
+| `apps/worker`    | Background jobs on pg-boss.                                                      |
+| `packages/core`  | Domain types and pure logic. No I/O.                                             |
+| `packages/db`    | Drizzle schema, migrations and the database client.                              |
+| `packages/ui`    | Keel design tokens, component classes and React components.                      |
+| `deploy/compose` | Postgres 18 for local development.                                               |
+| `deploy/fly`     | Fly.io config and deploy script, shared by every instance.                       |
+
+## Local development
+
+Needs Node 22.12 or later, pnpm 10 and Docker.
+
+```sh
+pnpm install
+cp .env.example .env
+pnpm db:up        # Postgres 18 on localhost:54329
+pnpm db:migrate
+pnpm dev          # web on http://localhost:3000, plus the worker
+```
+
+| Command                     | What it does                                                      |
+| --------------------------- | ----------------------------------------------------------------- |
+| `pnpm lint` / `pnpm format` | Biome check, and check with fixes                                 |
+| `pnpm typecheck`            | TypeScript across all packages                                    |
+| `pnpm test`                 | Vitest                                                            |
+| `pnpm build`                | Build the web app, worker bundle and migration bundle             |
+| `pnpm db:generate`          | Write a migration from schema changes in `packages/db/src/schema` |
+| `pnpm db:migrate`           | Apply migrations                                                  |
+
+## Database
+
+- `DATABASE_URL` is the pooled URL, used by the web app.
+- `DATABASE_URL_DIRECT` is the direct URL, used by migrations and the worker. It falls back to
+  `DATABASE_URL`. On Fly Managed Postgres the pooled URL goes through PgBouncer, which the
+  worker's queue cannot use.
+- Tables are declared with camelCase keys and stored in snake_case. Primary keys use
+  `uuidv7()`, which needs Postgres 18.
+- Change the schema, run `pnpm db:generate`, and commit the generated folder. CI fails if the
+  schema and the migrations disagree.
+
+## Health
+
+- `GET /api/health` says the web process is up. It does not touch the database.
+- `GET /api/ready` says the web process can reach the database. Fly routes traffic on it.
+- The home page shows the database, the workers that have reported in the last 3 minutes, and
+  the running release.
+
+## Deploying to Fly.io
+
+Each instance is its own Fly app with its own database. One-time setup for an instance:
+
+```sh
+fly apps create <app> --org <org>
+fly secrets set --app <app> --stage DATABASE_URL=<pooled url> DATABASE_URL_DIRECT=<direct url>
+```
+
+Then, for every deploy:
+
+```sh
+deploy/fly/deploy.sh <app>
+```
+
+The test instance is `shipped-test` in the `shippednow` org, at https://shipped-test.fly.dev,
+with the Managed Postgres cluster `shipped-test-db` (Developer plan) in `sjc`. Managed Postgres
+is not offered in `sea`. The Developer plan allows 20 connections and has no PgBouncer, so
+deploy it with a smaller web pool and one machine per process:
+
+```sh
+deploy/fly/deploy.sh shipped-test --ha=false --env DATABASE_POOL_MAX=5
+```
+
+The deploy runs migrations as a release command before any new machine starts. A failed
+migration stops the deploy and leaves the old version running.

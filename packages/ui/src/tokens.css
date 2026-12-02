@@ -1,0 +1,43 @@
+/* Keel tokens. Source of truth: the Keel design system (project/tokens.json). One theme, dark. */
+:root {
+  color-scheme: dark;
+
+  --ground: #0f1217;
+  --surface: #171b22;
+  --surface-raised: #222833;
+  --line: #2a303a;
+  --line-strong: #3a4250;
+  --ink: #e8eaed;
+  --ink-strong: #ffffff;
+  --ink-soft: #c5cbd6;
+  --muted: #a3abb8;
+  --accent: #5cc8ff;
+  --on-accent: #0f1217;
+  --link: #7fd3ff;
+  --link-hover: #b5e6ff;
+  --flag: #f2b544;
+  --on-flag: #1a1404;
+  --flag-surface: #1f1a0e;
+  --flag-line: #5a4514;
+  --state-not-started: #3a4250;
+  --state-specified: #5b6577;
+  --state-building: #8a97ad;
+  --state-merged: #c5cbd6;
+  --state-shipped: var(--accent);
+
+  /* The app sets --font-inter and --font-jetbrains-mono when it loads the fonts. */
+  --font-sans: var(--font-inter, Inter), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono, "JetBrains Mono"), ui-monospace, monospace;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
