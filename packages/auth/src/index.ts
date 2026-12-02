@@ -1,0 +1,79 @@
+import type { Db } from "@shipped/db";
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { admin } from "better-auth/plugins";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem } from "./rules";
+import { authSchema } from "./schema-map";
+
+export { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem } from "./rules";
+
+// The admin plugin's routes do not apply emailAndPassword's length limits (Better Auth 1.7.29),
+// so they are checked here for every caller, HTTP or server.
+const ADMIN_PASSWORD_PATHS = new Set(["/admin/create-user", "/admin/set-user-password"]);
+const enforceAdminPasswordRules = createAuthMiddleware(async (ctx) => {
+  if (!ADMIN_PASSWORD_PATHS.has(ctx.path)) return;
+  const body = ctx.body as { password?: unknown; newPassword?: unknown } | undefined;
+  const password = ctx.path === "/admin/create-user" ? body?.password : body?.newPassword;
+  const problem = passwordProblem(password);
+  if (problem) throw new APIError("BAD_REQUEST", { message: problem });
+});
+
+export type AuthConfig = {
+  db: Db;
+  /** Public origin of the web app, for example https://shipped-test.fly.dev. */
+  baseURL: string;
+  /** At least 32 random characters. Signs session cookies. */
+  secret: string;
+  /** Extra origins allowed to call the auth endpoints, beyond baseURL. */
+  trustedOrigins?: string[];
+};
+
+/**
+ * Local email and password sign-in. Self sign-up is off: the first admin is created on the
+ * setup page, and admins create everyone else. Entra SSO is added later as a second method.
+ */
+export function createAuth(config: AuthConfig) {
+  return betterAuth({
+    appName: "Shipped",
+    baseURL: config.baseURL,
+    secret: config.secret,
+    trustedOrigins: config.trustedOrigins,
+    database: drizzleAdapter(config.db, { provider: "pg", schema: authSchema }),
+    advanced: {
+      // Postgres generates uuidv7 keys, matching every other table.
+      database: { generateId: false },
+      // Fly's proxy puts the caller's address here. Rate limits key on it.
+      ipAddress: { ipAddressHeaders: ["fly-client-ip", "x-forwarded-for"] },
+    },
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      minPasswordLength: MIN_PASSWORD_LENGTH,
+      maxPasswordLength: MAX_PASSWORD_LENGTH,
+      // Signing in elsewhere stays valid after a reset; an admin can revoke sessions.
+      revokeSessionsOnPasswordReset: true,
+    },
+    session: {
+      expiresIn: 60 * 60 * 24 * 7,
+      updateAge: 60 * 60 * 24,
+    },
+    rateLimit: {
+      enabled: true,
+      // In the database, so the limit holds across web machines and restarts.
+      storage: "database",
+      window: 60,
+      max: 100,
+      customRules: {
+        "/sign-in/email": { window: 60, max: 5 },
+      },
+    },
+    hooks: { before: enforceAdminPasswordRules },
+    plugins: [admin({ defaultRole: "user", adminRoles: ["admin"] })],
+  });
+}
+
+export type Auth = ReturnType<typeof createAuth>;
+export type Session = Auth["$Infer"]["Session"];
+
+export { createFirstAdmin, type FirstAdminResult, hasAnyUser } from "./setup";

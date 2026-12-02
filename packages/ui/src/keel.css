@@ -326,3 +326,48 @@
   border-radius: 50%;
   background: var(--accent);
 }
+
+/* Forms. Added with sign-in; not yet in the Keel design system artifact. */
+.keel-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.keel-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.keel-field__label {
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.keel-input {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+}
+.keel-input:hover {
+  border-color: var(--muted);
+}
+.keel-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+/* A message that needs action. Amber border, ink text: Keel has no red. */
+.keel-alert {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--flag-line);
+  border-radius: var(--radius-md);
+  background: var(--flag-surface);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 19px;
+}

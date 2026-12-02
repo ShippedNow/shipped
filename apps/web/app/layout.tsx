@@ -14,17 +14,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${mono.variable}`}>
-      <body className="keel">
-        <header className="keel-topbar">
-          <span className="keel-topbar__name">Shipped</span>
-          <nav className="keel-nav" aria-label="Main">
-            <a href="/" aria-current="page">
-              Instance
-            </a>
-          </nav>
-        </header>
-        <main className="app-main">{children}</main>
-      </body>
+      <body className="keel">{children}</body>
     </html>
   );
 }

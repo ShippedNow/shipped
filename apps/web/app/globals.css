@@ -43,3 +43,44 @@ body.keel {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: var(--space-3);
 }
+
+.app-user {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.auth-main {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  padding: var(--space-6);
+}
+
+.auth-panel {
+  width: 100%;
+  max-width: 400px;
+}
+
+.app-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: var(--space-5);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .app-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.app-plain-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

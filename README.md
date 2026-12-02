@@ -9,6 +9,7 @@ a Next.js web app, a worker and a Postgres database, all from one image.
 | ---------------- | -------------------------------------------------------------------------------- |
 | `apps/web`       | Next.js app: UI, API routes, health checks. Later the MCP endpoint and webhooks. |
 | `apps/worker`    | Background jobs on pg-boss.                                                      |
+| `packages/auth`  | Better Auth setup, password rules and first-admin setup.                         |
 | `packages/core`  | Domain types and pure logic. No I/O.                                             |
 | `packages/db`    | Drizzle schema, migrations and the database client.                              |
 | `packages/ui`    | Keel design tokens, component classes and React components.                      |
@@ -55,6 +56,30 @@ pnpm dev          # web on http://localhost:3000, plus the worker
 - Change the schema, run `pnpm db:generate`, and commit the generated folder. CI fails if the
   schema and the migrations disagree.
 
+## Sign-in
+
+Local email and password, through Better Auth. Entra SSO comes later as a second method.
+
+- There is no self sign-up. On an empty instance, `/sign-in` sends you to `/setup`, which
+  creates the first admin. Setup needs the `SHIPPED_SETUP_CODE` secret, so a stranger who finds
+  the instance first cannot claim it. Without that variable, setup is closed.
+- Admins add people and set passwords at `/admin/users`. Passwords are at least 12 characters.
+  Setting a password signs that person out everywhere. There is no email reset yet.
+- Sign-in is limited to 5 attempts a minute per address. Limits are stored in Postgres, so they
+  hold across machines.
+- `proxy.ts` only redirects requests that have no session cookie. Every page and server action
+  still checks the session itself.
+
+| Variable             | What it is                                                      |
+| -------------------- | --------------------------------------------------------------- |
+| `BETTER_AUTH_URL`    | Public origin, for example `https://shipped-test.fly.dev`       |
+| `BETTER_AUTH_SECRET` | Signs session cookies. `openssl rand -base64 32`                |
+| `SHIPPED_SETUP_CODE` | One-time code to create the first admin. `openssl rand -hex 16` |
+
+## GitHub
+
+[docs/setup/github-app.md](docs/setup/github-app.md) creates the GitHub App an instance uses.
+
 ## Health
 
 - `GET /api/health` says the web process is up. It does not touch the database.
@@ -68,7 +93,9 @@ Each instance is its own Fly app with its own database. One-time setup for an in
 
 ```sh
 fly apps create <app> --org <org>
-fly secrets set --app <app> --stage DATABASE_URL=<pooled url> DATABASE_URL_DIRECT=<direct url>
+fly secrets set --app <app> --stage DATABASE_URL=<pooled url> DATABASE_URL_DIRECT=<direct url> \
+  BETTER_AUTH_URL=https://<app>.fly.dev BETTER_AUTH_SECRET=$(openssl rand -base64 32) \
+  SHIPPED_SETUP_CODE=<a code you keep somewhere safe; openssl rand -hex 16>
 ```
 
 Then, for every deploy:

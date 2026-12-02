@@ -5,7 +5,7 @@ const config: NextConfig = {
   // One image, several entry points: the standalone server is the web entry point.
   output: "standalone",
   outputFileTracingRoot: path.join(import.meta.dirname, "../.."),
-  transpilePackages: ["@shipped/core", "@shipped/db", "@shipped/ui"],
+  transpilePackages: ["@shipped/auth", "@shipped/core", "@shipped/db", "@shipped/ui"],
   serverExternalPackages: ["pg"],
   poweredByHeader: false,
 };

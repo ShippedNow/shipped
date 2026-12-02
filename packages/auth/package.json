@@ -1,0 +1,19 @@
+{
+  "name": "@shipped/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./rules": "./src/rules.ts",
+    "./cookies": "./src/cookies.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@shipped/db": "workspace:*",
+    "better-auth": "^1.7.29"
+  }
+}
