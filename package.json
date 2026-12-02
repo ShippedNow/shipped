@@ -1,9 +1,9 @@
 {
   "name": "shipped",
   "private": true,
-  "packageManager": "pnpm@10.18.3",
+  "packageManager": "pnpm@12.25.1",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=26.0.0"
   },
   "scripts": {
     "dev": "pnpm --parallel --filter @shipped/web --filter @shipped/worker dev",
@@ -19,10 +19,10 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
 }

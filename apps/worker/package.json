@@ -11,6 +11,6 @@
   "dependencies": {
     "@shipped/core": "workspace:*",
     "@shipped/db": "workspace:*",
-    "pg-boss": "^12.40.1"
+    "pg-boss": "^12.39.0"
   }
 }

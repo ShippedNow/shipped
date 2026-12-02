@@ -17,7 +17,15 @@ a Next.js web app, a worker and a Postgres database, all from one image.
 
 ## Local development
 
-Needs Node 22.12 or later, pnpm 10 and Docker.
+Needs Node 26 (the current LTS), pnpm 12 and Docker. Install pnpm with
+`npm install -g pnpm@12`; Node 26 no longer ships corepack.
+
+pnpm 12 is strict by default, and this repo keeps it that way:
+
+- A package version must be at least a day old before it installs. A brand-new release fails
+  the install until then; do not add exceptions without a reason.
+- Only packages listed under `allowBuilds` in `pnpm-workspace.yaml` may run install scripts.
+- drizzle-kit ships agent skills; `permissions` in `pnpm-workspace.yaml` denies installing them.
 
 ```sh
 pnpm install

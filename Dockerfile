@@ -4,10 +4,12 @@
 #   worker   node worker/worker.mjs       (pg-boss jobs)
 #   migrate  node db/dist/migrate.mjs     (Fly release command)
 
-FROM node:24-slim AS build
+FROM node:26-slim AS build
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH NEXT_TELEMETRY_DISABLED=1
-RUN corepack enable
 WORKDIR /repo
+# Node 25 and later ship without corepack. Install the pnpm that package.json pins.
+COPY package.json ./
+RUN npm install -g "$(node -p "require('./package.json').packageManager")"
 
 # Fetch dependencies from the lockfile alone, so this layer survives source changes.
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
@@ -17,7 +19,7 @@ COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --frozen-lockfile --offline
 RUN pnpm build
 
-FROM node:24-slim AS runtime
+FROM node:26-slim AS runtime
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 WORKDIR /app
 

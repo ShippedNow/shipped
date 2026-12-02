@@ -1,7 +1,8 @@
 packages:
   - "apps/*"
   - "packages/*"
-onlyBuiltDependencies:
-  - "@biomejs/biome"
-  - esbuild
-  - sharp
+allowBuilds:
+  esbuild: true
+permissions:
+  drizzle-kit:
+    skills: false
