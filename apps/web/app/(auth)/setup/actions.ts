@@ -1,6 +1,7 @@
 "use server";
 
 import { createFirstAdmin, passwordProblem } from "@shipped/auth";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/lib/auth";
 import { getDb } from "@/lib/db";
@@ -26,5 +27,12 @@ export async function setupAction(_prev: SetupState, form: FormData): Promise<Se
     if (result.reason === "already_set_up") redirect("/sign-in");
     return { error: result.message, values };
   }
-  redirect("/sign-in?created=1");
+  // Sign the new admin straight in and take them to the first-run steps. If that fails for any
+  // reason, the account exists and the sign-in page still works.
+  try {
+    await getAuth().api.signInEmail({ body: { email, password }, headers: await headers() });
+  } catch {
+    redirect("/sign-in?created=1");
+  }
+  redirect("/welcome");
 }

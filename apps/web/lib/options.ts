@@ -58,3 +58,22 @@ export async function peopleOptions() {
   const people = await listPeople(getDb());
   return people.map((p) => ({ value: p.id, label: p.name }));
 }
+
+// Create pages take their starting point from the query string (?initiative=SHP-I3). These read
+// it defensively: a bad or stale value just leaves the field empty.
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+/** One query value, trimmed, or undefined. */
+export function param(value: string | string[] | undefined): string | undefined {
+  const v = (Array.isArray(value) ? value[0] : value)?.trim();
+  return v ? v : undefined;
+}
+
+/** A query value that is a uuid, or undefined, so it can be passed to a lookup by id. */
+export function idParam(value: string | string[] | undefined): string | undefined {
+  const v = param(value);
+  return v && UUID.test(v) ? v : undefined;
+}

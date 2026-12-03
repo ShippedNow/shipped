@@ -4,6 +4,7 @@ import { createTestDatabase } from "@shipped/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   addDependency,
+  completeOnboarding,
   createFeature,
   createGoal,
   createInitiative,
@@ -12,6 +13,8 @@ import {
   findFeatureKeys,
   getFeatureByKey,
   getHistory,
+  isOnboarded,
+  labelsFor,
   listDependencies,
   listFeatures,
   listInitiativeGoalIds,
@@ -19,6 +22,7 @@ import {
   PlanningError,
   removeDependency,
   requireOrganization,
+  settingsOf,
   setupOrganization,
   updateFeature,
   updateGoal,
@@ -98,6 +102,50 @@ describe("organization", () => {
     });
     expect(changed.featureKeyPrefix).toBe("SHP");
     await fails(updateOrganization(admin, { version: org.version, name: "Stale" }), "conflict");
+  });
+
+  it("lets an admin rename goals, both forms or neither", async () => {
+    let org = await requireOrganization(db);
+    expect(labelsFor(org)).toEqual({ goal: "Goal", goals: "Goals" });
+    await fails(
+      updateOrganization(admin, { version: org.version, goalLabel: "Objective" }),
+      "invalid",
+      "goalLabelPlural",
+    );
+    await fails(
+      updateOrganization(member, {
+        version: org.version,
+        goalLabel: "Objective",
+        goalLabelPlural: "Objectives",
+      }),
+      "forbidden",
+    );
+    org = await updateOrganization(admin, {
+      version: org.version,
+      goalLabel: " Objective ",
+      goalLabelPlural: "Objectives",
+    });
+    expect(labelsFor(org)).toEqual({ goal: "Objective", goals: "Objectives" });
+    // A save that leaves the labels out keeps them.
+    org = await updateOrganization(admin, { version: org.version, name: "Acme" });
+    expect(labelsFor(org).goals).toBe("Objectives");
+    org = await updateOrganization(admin, {
+      version: org.version,
+      goalLabel: "",
+      goalLabelPlural: "",
+    });
+    expect(labelsFor(org)).toEqual({ goal: "Goal", goals: "Goals" });
+    expect(settingsOf(org).labels).toBeUndefined();
+  });
+
+  it("records the end of the first-run steps once, admin only", async () => {
+    expect(isOnboarded(await requireOrganization(db))).toBe(false);
+    await fails(completeOnboarding(member), "forbidden");
+    await completeOnboarding(admin);
+    await completeOnboarding(admin);
+    const org = await requireOrganization(db);
+    expect(isOnboarded(org)).toBe(true);
+    expect(org.name).toBe("Acme");
   });
 });
 

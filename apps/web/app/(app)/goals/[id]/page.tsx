@@ -6,11 +6,14 @@ import { ActionForm, ButtonForm, SelectField, TextField } from "@/components/for
 import { History } from "@/components/history";
 import { PageHead } from "@/components/page-head";
 import { getDb } from "@/lib/db";
+import { getLabels } from "@/lib/labels";
 import { goalOptions, groupOptions, peopleOptions } from "@/lib/options";
 import { requireOrganizationPage } from "@/lib/planning";
 import { updateGoalAction } from "../actions";
 
-export const metadata: Metadata = { title: "Goal" };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getLabels()).goal };
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -22,7 +25,8 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
   const goal = await getGoal(db, id);
   if (!goal) notFound();
   const parent = goal.parentGoalId ? await getGoal(db, goal.parentGoalId) : null;
-  const [initiatives, history, groups, parents, people] = await Promise.all([
+  const [labels, initiatives, history, groups, parents, people] = await Promise.all([
+    getLabels(),
     listInitiatives(db, { goalId: goal.id }),
     getHistory(db, "goal", goal.id),
     groupOptions({
@@ -33,13 +37,15 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
     peopleOptions(),
   ]);
   const archived = goal.archivedAt !== null;
+  const one = labels.goal.toLowerCase();
+  const groupParam = goal.productGroupKey ? `&group=${goal.productGroupKey}` : "";
 
   return (
     <>
       <PageHead
         eyebrow={
           <>
-            {goal.productGroupName ? `${goal.productGroupName} goal` : "Company goal"}
+            {goal.productGroupName ? `${goal.productGroupName} ${one}` : `Company ${one}`}
             {parent && (
               <>
                 {" · under "}
@@ -49,10 +55,25 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
           </>
         }
         title={goal.title}
+        actions={
+          !archived && (
+            <>
+              <Link
+                className="keel-btn keel-btn--primary"
+                href={`/initiatives/new?goal=${goal.id}`}
+              >
+                Add initiative
+              </Link>
+              <Link className="keel-btn" href={`/goals/new?parent=${goal.id}${groupParam}`}>
+                Add {one} under this
+              </Link>
+            </>
+          )
+        }
       >
         {archived
           ? "Archived."
-          : `${initiatives.length} ${initiatives.length === 1 ? "initiative serves" : "initiatives serve"} this goal${goal.timeFrame ? ` in ${goal.timeFrame}` : ""}.`}
+          : `${initiatives.length} ${initiatives.length === 1 ? "initiative serves" : "initiatives serve"} this ${one}${goal.timeFrame ? ` in ${goal.timeFrame}` : ""}.`}
       </PageHead>
       <div className="app-columns">
         <div className="keel-stack">
@@ -69,7 +90,17 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
               {initiatives.length === 0 && (
                 <tr>
                   <td colSpan={4} className="keel-table__empty">
-                    No initiatives yet. Tick this goal on an initiative to add it here.
+                    {archived ? (
+                      "No initiatives."
+                    ) : (
+                      <>
+                        No initiatives yet.{" "}
+                        <Link href={`/initiatives/new?goal=${goal.id}`}>
+                          Add one for this {one}
+                        </Link>
+                        , or tick it on an existing initiative.
+                      </>
+                    )}
                   </td>
                 </tr>
               )}
@@ -105,11 +136,11 @@ export default async function GoalPage({ params }: { params: Promise<{ id: strin
                   label="Product group"
                   options={groups}
                   defaultValue={goal.productGroupId}
-                  empty="None (company goal)"
+                  empty={`None (company ${one})`}
                 />
                 <SelectField
                   name="parentGoalId"
-                  label="Under goal"
+                  label={`Under ${one}`}
                   options={parents}
                   defaultValue={goal.parentGoalId}
                   empty="None"

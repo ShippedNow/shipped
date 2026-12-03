@@ -1,116 +1,99 @@
-# Create the GitHub App for an instance
+# Connect GitHub
 
 Each Shipped instance has its own GitHub App, because the app's webhook URL points at one
-instance. These steps create the one for the test instance, `shipped-test`. Follow them in the
-GitHub web UI while signed in as an owner of the ShippedNow organization.
+instance. Shipped creates the app itself through GitHub's
+[app manifest flow](https://docs.github.com/en/apps/sharing-github-apps/registering-a-github-app-from-a-manifest):
+an admin clicks through, GitHub shows the app's settings already filled in, and the credentials
+come back to Shipped without anyone copying a key.
 
 The app only reads. It never writes to a repository.
 
-## 1. Generate a webhook secret
+## Before you start
 
-On your machine:
+- Sign in to the instance as an admin, at its public address (`BETTER_AUTH_URL`, for example
+  `https://app.shipped.now`). The flow refuses to start from any other address, because GitHub
+  returns to the public one and the browser cookie that protects the flow lives on the host you
+  started from.
+- The organization is set up (Admin, then Organization).
+- In GitHub, you are an owner of the organization that will own the app (ShippedNow for our
+  instances), or you use your personal account.
+- The instance's webhook URL, `<BETTER_AUTH_URL>/api/webhooks/github`, is reachable from the
+  internet. If it is not yet (DNS still propagating), you can create the app anyway and use
+  **Sync now** later to pick up what was missed.
 
-```sh
-openssl rand -hex 32
-```
+## 1. Create the app
 
-Keep the output for step 2 and step 5. Do not paste it into chat or commit it.
+1. Open **Admin**, then **GitHub**.
+2. Choose the owner: a GitHub organization (type its login, `ShippedNow` by default) or your
+   personal account.
+3. Keep or change the app name. It must be unique across GitHub, 34 characters at most. If
+   GitHub says it is taken, go back and pick another.
+4. Click **Continue to GitHub**. GitHub shows the new app's settings; click **Create GitHub App**.
+5. GitHub sends you back to Admin, GitHub, which now shows the app.
 
-## 2. Register the app
+Shipped stores the app's ID, private key, webhook secret and client secret in the `github_app`
+table, encrypted with AES-256-GCM (`apps/web/lib/secrets.ts`). GitHub shows these only once, so
+there is nothing to download or keep.
 
-1. Click your profile picture, then **Your organizations**, then **Settings** next to
-   ShippedNow.
-2. In the left sidebar, click **Developer settings**, then **GitHub Apps**, then
-   **New GitHub App**.
-3. Fill in the form:
+What the app is given:
 
-| Field                                                  | Value                                                                                         |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| GitHub App name                                        | `Shipped Test` (34 characters at most, unique across GitHub; if taken, use `ShippedNow Test`) |
-| Description                                            | `Reads pull requests, commits and deployments for Shipped.`                                   |
-| Homepage URL                                           | `https://www.shipped.now`                                                                     |
-| Callback URL                                           | Leave empty                                                                                   |
-| Expire user authorization tokens                       | Leave as is (Shipped does not use user tokens)                                                |
-| Request user authorization (OAuth) during installation | Unchecked                                                                                     |
-| Enable Device Flow                                     | Unchecked                                                                                     |
-| Setup URL                                              | Leave empty                                                                                   |
-| Webhook: Active                                        | Checked                                                                                       |
-| Webhook URL                                            | `https://shipped-test.fly.dev/api/webhooks/github`                                            |
-| Webhook secret                                         | The value from step 1                                                                         |
-| SSL verification                                       | Enabled                                                                                       |
+| Permission    | Access    | Used for                                                             |
+| ------------- | --------- | -------------------------------------------------------------------- |
+| Metadata      | Read-only | Repository names, renames and transfers                              |
+| Contents      | Read-only | Commits, comparing a deploy against a merge, spec files, push events |
+| Pull requests | Read-only | Pull requests and their state                                        |
+| Deployments   | Read-only | Deployments and deployment statuses                                  |
+| Actions       | Read-only | Workflow runs                                                        |
 
-4. Under **Permissions**, open **Repository permissions** and set these. Leave everything
-   else, including all organization and account permissions, at **No access**.
+Events: pull request, push, deployment, deployment status, workflow run and repository.
+Installation events arrive without subscribing. Nothing at the organization or account level.
 
-| Permission    | Access                                  | Used for                                                             |
-| ------------- | --------------------------------------- | -------------------------------------------------------------------- |
-| Metadata      | Read-only (GitHub selects this for you) | Repository names, renames and transfers                              |
-| Contents      | Read-only                               | Commits, comparing a deploy against a merge, spec files, push events |
-| Pull requests | Read-only                               | Pull requests and their state                                        |
-| Deployments   | Read-only                               | Deployments and deployment statuses                                  |
-| Actions       | Read-only                               | Workflow runs                                                        |
+## 2. Install it
 
-5. Under **Subscribe to events**, check these. Each appears only after its permission above
-   is set.
+1. On Admin, GitHub, click **Install on GitHub**.
+2. Choose **Only select repositories** and pick the ones Shipped should read, for example
+   `ShippedNow/shipped`. Add more later from the same screen.
+3. Click **Install**. GitHub returns you to Admin, GitHub.
 
-| Event             | Needs         |
-| ----------------- | ------------- |
-| Pull request      | Pull requests |
-| Push              | Contents      |
-| Deployment        | Deployments   |
-| Deployment status | Deployments   |
-| Workflow run      | Actions       |
-| Repository        | Metadata      |
+The installation and its repositories appear under **Installations** once GitHub's
+installation event arrives, usually within seconds. If they do not, click **Sync now**: it asks
+GitHub directly for every installation and repository.
 
-Installation events arrive without subscribing.
+## How webhooks are handled
 
-6. Under **Where can this GitHub App be installed?**, choose **Only on this account**.
-7. Click **Create GitHub App**.
+`POST /api/webhooks/github` checks `X-Hub-Signature-256` against the stored webhook secret,
+records installations and repositories (`source`, `source_scope`, `repo`), keeps the delivery in
+`raw_delivery` (a redelivery is stored once), and answers within milliseconds. A `ping` is
+answered and not stored. Fetching current state and turning it into evidence is later work.
 
-## 3. Note the IDs
+## When something changes
 
-The app's settings page (**General**) shows the **App ID** and the **Client ID**. Note both.
+- **The instance's address changes** (say from `shipped-test.fly.dev` to `app.shipped.now`): the
+  webhook URL is fixed in the app. Edit it in the app's settings on GitHub (**General**,
+  **Webhook URL**) to `<new address>/api/webhooks/github`. The callback and setup URLs are only
+  used while creating and installing; update them too, to be tidy.
+- **The encryption key changes**: stored secrets are encrypted with `SHIPPED_SECRETS_KEY`, or a
+  key derived from `BETTER_AUTH_SECRET` when that is not set. Rotating the one in use makes the
+  stored secrets unreadable. Set `SHIPPED_SECRETS_KEY` to the old `BETTER_AUTH_SECRET` before
+  rotating it, or disconnect and connect the app again.
+- **Start over**: **Disconnect** on Admin, GitHub forgets the credentials here. Delete the app on
+  GitHub too (organization **Settings**, **Developer settings**, **GitHub Apps**), then create
+  it again.
 
-## 4. Generate a private key
+## If the flow fails
 
-1. On the same page, under **Private keys**, click **Generate a private key**. (In GitHub's
-   newer layout this is under **Credentials**, then **Key pairs**, then **New key**.)
-2. A `.pem` file downloads. Keep it out of the repo; `~/Downloads` is fine until step 5.
+- _"The code from GitHub had expired"_ or _"its credentials could not be fetched"_: the app was
+  created on GitHub but Shipped could not collect its credentials (the code lasts an hour and
+  works once). Delete the app on GitHub and start again.
+- _"did not match a request from this browser"_: the flow was started in another browser, or
+  more than an hour ago. Start again from Admin, GitHub.
 
-## 5. Store the credentials on the instance
+## Manual fallback
 
-From the repo root, with the values from steps 1, 3 and 4:
-
-```sh
-fly secrets set --app shipped-test --stage \
-  GITHUB_APP_ID=<app id> \
-  GITHUB_APP_CLIENT_ID=<client id> \
-  GITHUB_WEBHOOK_SECRET=<secret from step 1> \
-  GITHUB_APP_PRIVATE_KEY="$(cat ~/Downloads/<file>.pem)"
-```
-
-`--stage` stores them without restarting the app; the next deploy picks them up. Then delete
-the `.pem` file, or move it into your password manager. A lost key is replaced by generating a
-new one and deleting the old one in the app settings.
-
-For local development, add the same four variables to `.env`. For the private key in `.env`,
-put the whole PEM on one line with `\n` in place of each line break.
-
-## 6. Install the app
-
-1. On the app's settings page, click **Install App**, then **Install** next to ShippedNow.
-2. Choose **Only select repositories** and pick `ShippedNow/shipped`. Add more later from the
-   same screen.
-3. Click **Install**.
-
-The browser ends on the installation's settings page. The number at the end of its URL is the
-installation ID. Shipped finds it on its own from the installation event, so you do not need
-to copy it.
-
-## What to expect until the connector ships
-
-GitHub sends a ping to the webhook URL when the app is created, and an installation event when
-it is installed. Until the GitHub connector is deployed, that URL returns 404 and those
-deliveries show as failed under **Advanced** in the app settings. That is harmless. GitHub
-does not retry on its own; Shipped reconciles by listing repositories when the connector
-starts.
+Only if the manifest flow cannot be used, for example when GitHub Enterprise policy blocks it.
+Register the app by hand under the organization's **Settings**, **Developer settings**, **GitHub
+Apps**, **New GitHub App**, with the permissions and events above, webhook URL
+`<BETTER_AUTH_URL>/api/webhooks/github`, a secret from `openssl rand -hex 32`, and
+**Only on this account**. Shipped reads the app from its database, not from environment
+variables, so a hand-made app has to be inserted into `github_app` with its secrets encrypted by
+`encryptSecret` in `apps/web/lib/secrets.ts`. There is no screen for that yet; ask an engineer.

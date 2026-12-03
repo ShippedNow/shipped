@@ -20,6 +20,7 @@ import {
 import { History } from "@/components/history";
 import { PageHead } from "@/components/page-head";
 import { getDb } from "@/lib/db";
+import { getLabels } from "@/lib/labels";
 import { goalOptions, groupOptions, peopleOptions } from "@/lib/options";
 import { requireOrganizationPage } from "@/lib/planning";
 import { updateInitiativeAction } from "../actions";
@@ -45,7 +46,7 @@ export default async function InitiativePage({ params }: { params: Params }) {
     groupOptions({ value: ini.leadGroupId, label: `${ini.leadGroupKey} · ${ini.leadGroupName}` }),
     peopleOptions(),
   ]);
-  const goals = await goalOptions({ keep: goalIds });
+  const [goals, labels] = await Promise.all([goalOptions({ keep: goalIds }), getLabels()]);
   const archived = ini.archivedAt !== null;
   const groupsInvolved = new Set(features.map((f) => f.productGroupKey));
 
@@ -58,6 +59,16 @@ export default async function InitiativePage({ params }: { params: Params }) {
           </>
         }
         title={ini.title}
+        actions={
+          !archived && (
+            <Link
+              className="keel-btn keel-btn--primary"
+              href={`/features/new?initiative=${ini.key}`}
+            >
+              Add feature
+            </Link>
+          )
+        }
       >
         {archived
           ? "Archived. Its features keep their link to it."
@@ -80,7 +91,15 @@ export default async function InitiativePage({ params }: { params: Params }) {
               {features.length === 0 && (
                 <tr>
                   <td colSpan={5} className="keel-table__empty">
-                    No features yet. Pick this initiative on a feature to add it here.
+                    {archived ? (
+                      "No features."
+                    ) : (
+                      <>
+                        No features yet.{" "}
+                        <Link href={`/features/new?initiative=${ini.key}`}>Add the first one</Link>,
+                        or pick this initiative on an existing feature.
+                      </>
+                    )}
                   </td>
                 </tr>
               )}
@@ -151,10 +170,10 @@ export default async function InitiativePage({ params }: { params: Params }) {
               </div>
               <CheckboxList
                 name="goalIds"
-                label="Goals it serves"
+                label={`${labels.goals} it serves`}
                 options={goals}
                 defaultValue={goalIds}
-                hint="No goals yet."
+                hint={`No ${labels.goals.toLowerCase()} yet.`}
               />
             </ActionForm>
           </section>

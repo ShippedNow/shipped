@@ -1,5 +1,14 @@
-import { findOrganization, keysIssued, NAME_MAX } from "@shipped/planning";
+import {
+  findOrganization,
+  isOnboarded,
+  keysIssued,
+  LABEL_MAX,
+  labelsFor,
+  NAME_MAX,
+  settingsOf,
+} from "@shipped/planning";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { ActionForm, TextField } from "@/components/forms";
 import { getDb } from "@/lib/db";
 import { setupOrganizationAction, updateOrganizationAction } from "./actions";
@@ -40,6 +49,8 @@ export default async function OrganizationPage() {
     );
 
   const locked = keysIssued(org);
+  const labels = labelsFor(org);
+  const custom = settingsOf(org).labels?.goal;
   return (
     <div className="app-columns">
       <div className="keel-stack">
@@ -50,6 +61,12 @@ export default async function OrganizationPage() {
           initiative keys like <span className="keel-key">{org.featureKeyPrefix}-I7</span>.{" "}
           {org.nextFeatureNumber - 1} feature{" "}
           {org.nextFeatureNumber === 2 ? "key has" : "keys have"} been issued.
+        </p>
+        <p className="keel-meta">
+          {isOnboarded(org) ? "Setup is finished. " : "Setup isn't finished yet. "}
+          <Link href="/welcome">
+            {isOnboarded(org) ? "Review the setup steps" : "Continue setup"}
+          </Link>
         </p>
       </div>
       <section className="keel-panel">
@@ -80,6 +97,31 @@ export default async function OrganizationPage() {
               required
             />
           )}
+          <fieldset className="keel-field" style={{ border: 0, padding: 0, margin: 0 }}>
+            <legend className="keel-field__label" style={{ marginBottom: 4 }}>
+              What you call goals
+            </legend>
+            <div className="app-form-row">
+              <TextField
+                name="goalLabel"
+                label="One"
+                placeholder="Goal"
+                defaultValue={custom?.singular}
+                maxLength={LABEL_MAX}
+              />
+              <TextField
+                name="goalLabelPlural"
+                label="Many"
+                placeholder="Goals"
+                defaultValue={custom?.plural}
+                maxLength={LABEL_MAX}
+              />
+            </div>
+            <span className="keel-field__hint">
+              Shown in navigation and forms, currently “{labels.goals}”. Leave both empty for the
+              default.
+            </span>
+          </fieldset>
         </ActionForm>
       </section>
     </div>

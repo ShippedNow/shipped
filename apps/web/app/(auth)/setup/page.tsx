@@ -12,12 +12,14 @@ export default async function SetupPage() {
 
   return (
     <section className="keel-panel auth-panel">
-      <h1 className="keel-panel__title">Create the first admin</h1>
+      <span className="keel-eyebrow">Step 1 of 5</span>
+      <h1 className="keel-panel__title">Create your admin account</h1>
       {setupCodeConfigured() ? (
         <>
           <p>
-            This instance has no users yet. The admin you create here adds everyone else. The setup
-            code is the instance's SHIPPED_SETUP_CODE secret.
+            Welcome to Shipped. This instance has no one on it yet, so start with your own account.
+            You'll set up your organization and invite your team next. The setup code is the
+            instance's SHIPPED_SETUP_CODE secret, so only whoever deployed it can claim it.
           </p>
           <SetupForm />
         </>

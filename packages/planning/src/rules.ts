@@ -5,6 +5,7 @@ export const NAME_MAX = 120;
 export const LONG_TEXT_MAX = 20_000;
 export const NOTE_MAX = 1_000;
 export const TIME_FRAME_MAX = 40;
+export const LABEL_MAX = 30;
 
 /** Instance key prefix, like SHP: a letter, then 1 to 5 letters or digits. */
 export const KEY_PREFIX_PATTERN = /^[A-Z][A-Z0-9]{1,5}$/;

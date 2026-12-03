@@ -13,6 +13,7 @@
     "@shipped/auth": "workspace:*",
     "@shipped/core": "workspace:*",
     "@shipped/db": "workspace:*",
+    "@shipped/github": "workspace:*",
     "@shipped/planning": "workspace:*",
     "@shipped/ui": "workspace:*",
     "next": "^16.4.6",

@@ -21,6 +21,7 @@ export default async function SignInPage({
     <section className="keel-panel auth-panel">
       <h1 className="keel-panel__title">Sign in</h1>
       {params.created ? <p>Your admin account is ready. Sign in with it.</p> : null}
+      {params.joined ? <p>Your account is ready. Sign in with the password you chose.</p> : null}
       <SignInForm next={next} />
     </section>
   );

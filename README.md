@@ -61,29 +61,39 @@ pnpm dev          # web on http://localhost:3000, plus the worker
 
 Local email and password, through Better Auth. Entra SSO comes later as a second method.
 
-- There is no self sign-up. On an empty instance, `/sign-in` sends you to `/setup`, which
-  creates the first admin. Setup needs the `SHIPPED_SETUP_CODE` secret, so a stranger who finds
-  the instance first cannot claim it. Without that variable, setup is closed.
-- Admins add people and set passwords at `/admin/users`. Passwords are at least 12 characters.
-  Setting a password signs that person out everywhere. There is no email reset yet.
+- There is no public sign-up. On an empty instance, `/sign-in` sends you to `/setup`, which
+  creates the first admin and signs them in. Setup needs the `SHIPPED_SETUP_CODE` secret, so a
+  stranger who finds the instance first cannot claim it. Without that variable, setup is closed.
+- Everyone else joins by invitation. An admin creates a link at Admin → Team (or in the first-run
+  steps) and sends it themselves; there is no email delivery yet. The link works once, expires
+  after 7 days, and is replaced if the same address is invited again. Only a SHA-256 hash of the
+  token is stored. The person chooses their own password (at least 12 characters) and is signed in.
+- Admins change roles (member or admin) and remove or restore access at Admin → Team. Removing
+  access bans the account and signs it out; what the person owned and wrote stays. Shipped keeps
+  at least one admin. Setting a password by hand is still there for forgotten passwords.
 - Sign-in is limited to 5 attempts a minute per address. Limits are stored in Postgres, so they
   hold across machines.
 - `proxy.ts` only redirects requests that have no session cookie. Every page and server action
   still checks the session itself.
 
-| Variable             | What it is                                                      |
-| -------------------- | --------------------------------------------------------------- |
-| `BETTER_AUTH_URL`    | Public origin, for example `https://shipped-test.fly.dev`       |
-| `BETTER_AUTH_SECRET` | Signs session cookies. `openssl rand -base64 32`                |
-| `SHIPPED_SETUP_CODE` | One-time code to create the first admin. `openssl rand -hex 16` |
+| Variable                      | What it is                                                                                                            |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_URL`             | Public origin, for example `https://shipped-test.fly.dev`                                                             |
+| `BETTER_AUTH_SECRET`          | Signs session cookies. `openssl rand -base64 32`                                                                      |
+| `SHIPPED_SETUP_CODE`          | One-time code to create the first admin. `openssl rand -hex 16`                                                       |
+| `BETTER_AUTH_TRUSTED_ORIGINS` | Optional. Extra origins, comma separated, where sign-in also works. The instance's `<app>.fly.dev` is always trusted. |
 
 ## Planning data
 
 Goals, initiatives, features, releases, dependencies and product groups (PLN-1, PLN-2). Every
 read and write goes through `@shipped/planning`, which the MCP tools will call too.
 
-- After the first admin signs in, they set up the organization: a name and the feature key
-  prefix. Then they add product groups under Admin.
+- After the first admin signs in, `/welcome` walks them through setup: name the organization and
+  choose the feature key prefix, add product groups, invite the team, set goals, and add the first
+  initiatives. Each step shows as done from the data itself; any step can be skipped. Until an
+  admin presses Finish, admins land on `/welcome` and see a "Finish setup" link.
+- Admins can rename goals (to Objectives, Outcomes, OKRs…) under Admin → Organization. The label
+  is stored in `organization.settings` and used across the UI; keys and the API keep fixed names.
 - Feature keys are `<prefix>-<number>`, like `SHP-142`; initiative keys are `<prefix>-I<number>`.
   Keys carry no product group, because features move between groups, and never change. The
   prefix can change until the first key is issued. See
@@ -99,7 +109,23 @@ read and write goes through `@shipped/planning`, which the MCP tools will call t
 
 ## GitHub
 
-[docs/setup/github-app.md](docs/setup/github-app.md) creates the GitHub App an instance uses.
+Each instance has its own GitHub App, created from **Admin, GitHub** in a few clicks through
+GitHub's manifest flow; [docs/setup/github-app.md](docs/setup/github-app.md) walks through it.
+
+- The app is read-only. Its ID, private key and secrets live in `github_app`, encrypted with
+  AES-256-GCM under `SHIPPED_SECRETS_KEY`, or a key derived from `BETTER_AUTH_SECRET` when that
+  is not set. Rotating the key in use makes them unreadable; see the doc before rotating.
+- `POST /api/webhooks/github` verifies the signature, records installations and repositories
+  (`source`, `source_scope`, `repo`) and keeps each delivery in `raw_delivery`. Fetching state
+  and evidence come later.
+- **Sync now** on the same page asks GitHub for every installation and repository, for
+  deliveries that were missed.
+- The webhook URL is fixed in the app. If the instance's address changes, update it in the app's
+  settings on GitHub.
+
+| Variable              | What it is                                                                     |
+| --------------------- | ------------------------------------------------------------------------------ |
+| `SHIPPED_SECRETS_KEY` | Optional. Encrypts stored secrets. Without it, a key from `BETTER_AUTH_SECRET` |
 
 ## Health
 
@@ -133,6 +159,11 @@ deploy it with a smaller web pool and one machine per process:
 ```sh
 deploy/fly/deploy.sh shipped-test --ha=false --env DATABASE_POOL_MAX=5
 ```
+
+The test instance answers at https://app.shipped.now (A and AAAA records at Namecheap pointing
+at the app's Fly IPs; `fly certs check app.shipped.now -a shipped-test` shows the certificate),
+and still at https://shipped-test.fly.dev. `BETTER_AUTH_URL` is `https://app.shipped.now`, so
+invitation links and the GitHub App use that hostname.
 
 The deploy runs migrations as a release command before any new machine starts. A failed
 migration stops the deploy and leaves the old version running.

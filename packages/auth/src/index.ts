@@ -2,6 +2,7 @@ import type { Db } from "@shipped/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
+import { nextCookies } from "better-auth/next-js";
 import { admin } from "better-auth/plugins";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem } from "./rules";
 import { authSchema } from "./schema-map";
@@ -27,6 +28,8 @@ export type AuthConfig = {
   secret: string;
   /** Extra origins allowed to call the auth endpoints, beyond baseURL. */
   trustedOrigins?: string[];
+  /** In the Next.js app: lets server actions that sign someone in set the session cookie. */
+  nextCookies?: boolean;
 };
 
 /**
@@ -69,11 +72,26 @@ export function createAuth(config: AuthConfig) {
       },
     },
     hooks: { before: enforceAdminPasswordRules },
-    plugins: [admin({ defaultRole: "user", adminRoles: ["admin"] })],
+    plugins: [
+      admin({ defaultRole: "user", adminRoles: ["admin"] }),
+      // Must stay last: it copies cookies set by every other plugin onto the Next response.
+      ...(config.nextCookies ? [nextCookies()] : []),
+    ],
   });
 }
 
 export type Auth = ReturnType<typeof createAuth>;
 export type Session = Auth["$Infer"]["Session"];
 
+export {
+  type AcceptResult,
+  acceptInvitation,
+  createInvitation,
+  findOpenInvitation,
+  INVITE_DAYS,
+  type Invitation,
+  type InviteResult,
+  listOpenInvitations,
+  revokeInvitation,
+} from "./invites";
 export { createFirstAdmin, type FirstAdminResult, hasAnyUser } from "./setup";

@@ -10,6 +10,7 @@ const config: NextConfig = {
     "@shipped/planning",
     "@shipped/core",
     "@shipped/db",
+    "@shipped/github",
     "@shipped/ui",
   ],
   serverExternalPackages: ["pg"],

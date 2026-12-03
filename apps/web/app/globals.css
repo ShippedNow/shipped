@@ -136,3 +136,73 @@ body.keel {
 .app-archived {
   color: var(--muted);
 }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* First-run steps: a checklist on the left, the current step on the right. */
+.app-welcome {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .app-welcome {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.app-welcome__body {
+  max-width: 960px;
+}
+.app-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  position: sticky;
+  top: var(--space-6);
+}
+.app-steps ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-size: 14px;
+}
+.app-steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.app-steps a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.app-steps a[aria-current="step"] {
+  color: var(--ink-strong);
+  font-weight: 600;
+}
+.app-steps__mark {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.app-steps li[data-done] .app-steps__mark {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}

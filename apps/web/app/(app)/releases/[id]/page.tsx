@@ -43,6 +43,16 @@ export default async function ReleasePage({ params }: { params: Promise<{ id: st
           </>
         }
         title={release.name}
+        actions={
+          !archived && (
+            <Link
+              className="keel-btn keel-btn--primary"
+              href={`/features/new?release=${release.id}`}
+            >
+              Add feature
+            </Link>
+          )
+        }
       >
         {archived
           ? "Archived. Features already in it keep it; no new feature can pick it."
@@ -63,7 +73,15 @@ export default async function ReleasePage({ params }: { params: Promise<{ id: st
               {features.length === 0 && (
                 <tr>
                   <td colSpan={4} className="keel-table__empty">
-                    No features yet. Pick this release on a feature to add it here.
+                    {archived ? (
+                      "No features."
+                    ) : (
+                      <>
+                        No features yet.{" "}
+                        <Link href={`/features/new?release=${release.id}`}>Add one</Link>, or pick
+                        this release on an existing feature.
+                      </>
+                    )}
                   </td>
                 </tr>
               )}

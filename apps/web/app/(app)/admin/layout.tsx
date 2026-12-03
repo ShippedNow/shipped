@@ -11,7 +11,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         links={[
           { href: "/admin/organization", label: "Organization" },
           { href: "/admin/product-groups", label: "Product groups" },
-          { href: "/admin/users", label: "Users" },
+          { href: "/admin/users", label: "Team" },
+          { href: "/admin/github", label: "GitHub" },
           { href: "/admin/instance", label: "Instance" },
         ]}
       />

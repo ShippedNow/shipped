@@ -81,3 +81,26 @@ export const rateLimit = pgTable("rate_limit", {
   count: integer().notNull(),
   lastRequest: bigint({ mode: "number" }).notNull(),
 });
+
+/**
+ * A one-time link an admin sends so someone can join and choose their own password. Only a
+ * SHA-256 hash of the token is stored; the link itself is shown once, to the admin who made it.
+ */
+export const invitation = pgTable(
+  "invitation",
+  {
+    id: id(),
+    email: text().notNull(),
+    name: text(),
+    // "admin" or "user", applied when the invitation is accepted.
+    role: text().notNull().default("user"),
+    tokenHash: text().notNull().unique(),
+    invitedById: uuid().references(() => user.id, { onDelete: "set null" }),
+    expiresAt: ts().notNull(),
+    acceptedAt: ts(),
+    acceptedUserId: uuid().references(() => user.id, { onDelete: "set null" }),
+    revokedAt: ts(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("invitation_email_idx").on(t.email)],
+);

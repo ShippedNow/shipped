@@ -1,6 +1,6 @@
 import { index, jsonb, text, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
-import { createdAt, id, pgTable, ts } from "./columns";
+import { createdAt, id, pgTable, ts, updatedAt } from "./columns";
 import { organization } from "./planning";
 
 /** One row per worker process, so the web app can tell whether background work is running. */
@@ -40,3 +40,28 @@ export const auditLog = pgTable(
     index("audit_log_org_at_idx").on(t.organizationId, t.at),
   ],
 );
+
+/**
+ * The GitHub App this instance uses, created from Admin through GitHub's manifest flow. One per
+ * instance, because the app's webhook URL points at this instance. Secrets are encrypted with
+ * AES-256-GCM (see apps/web/lib/secrets.ts) and are never sent to the browser.
+ */
+export const githubApp = pgTable("github_app", {
+  id: id(),
+  organizationId: uuid()
+    .notNull()
+    .unique()
+    .references(() => organization.id),
+  appId: text().notNull(),
+  slug: text().notNull(),
+  name: text().notNull(),
+  ownerLogin: text(),
+  htmlUrl: text().notNull(),
+  clientId: text(),
+  clientSecretEnc: text(),
+  privateKeyEnc: text().notNull(),
+  webhookSecretEnc: text().notNull(),
+  createdById: uuid().references(() => user.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
