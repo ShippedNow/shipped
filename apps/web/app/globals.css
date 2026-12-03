@@ -278,3 +278,43 @@ body.keel {
   border-radius: 0;
   color: var(--link);
 }
+
+/* Shown across the top while a platform admin is signed in as a customer. */
+.app-impersonation {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: var(--flag-surface);
+  border-bottom: 1px solid var(--flag-line);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+/* The master admin area. */
+.platform-search {
+  display: flex;
+  gap: var(--space-2);
+  max-width: 480px;
+}
+
+.platform-danger {
+  border-color: var(--flag-line);
+}
+
+.platform-badge {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+}
+
+.platform-badge.is-flagged {
+  border-color: var(--flag-line);
+  background: var(--flag-surface);
+  color: var(--ink);
+}

@@ -1,8 +1,10 @@
-import { type Auth, createAuth } from "@shipped/auth";
+import { type Auth, createAuth, emailDomain, workEmailProblem } from "@shipped/auth";
 import { resetPasswordMessage, verifyEmailMessage } from "@shipped/email";
+import { domainJoinOpen, findOrganizationByDomain } from "@shipped/planning";
 import { getDb } from "./db";
 import { getMailer } from "./email";
 import { mode } from "./mode";
+import { platformOrigin } from "./platform-host";
 
 const globalForAuth = globalThis as unknown as { shippedAuth?: Auth };
 
@@ -18,6 +20,9 @@ function required(name: string): string {
  */
 function trustedOrigins(): string[] {
   const own = process.env.FLY_APP_NAME ? [`https://${process.env.FLY_APP_NAME}.fly.dev`] : [];
+  // The master admin area signs in on its own hostname.
+  const admin = platformOrigin();
+  if (admin) own.push(admin);
   const extra = (process.env.BETTER_AUTH_TRUSTED_ORIGINS ?? "")
     .split(",")
     .map((s) => s.trim())
@@ -34,6 +39,23 @@ function authEmail() {
     sendPasswordReset: (to: { email: string; name: string }, url: string) =>
       mailer.send(resetPasswordMessage(to, url)),
   };
+}
+
+/**
+ * Hosted sign-up takes work addresses only, and not from a company whose admins turned off
+ * joining by domain: they would make a login and then have nowhere to go.
+ */
+async function signUpGuard(email: string): Promise<string | null> {
+  const db = getDb();
+  const problem = await workEmailProblem(db, email);
+  if (problem) return problem;
+  const domain = emailDomain(email);
+  const org = domain ? await findOrganizationByDomain(db, domain) : null;
+  if (org?.suspendedAt)
+    return `${org.name}'s Shipped account is suspended, so it isn't taking new people.`;
+  if (org && !domainJoinOpen(org))
+    return `${org.name} adds people by invitation. Ask an admin there to invite you.`;
+  return null;
 }
 
 /** Public sign-up: only on the hosted service, and only when email can be sent. */
@@ -55,6 +77,7 @@ export function getAuth(): Auth {
     trustedOrigins: trustedOrigins(),
     nextCookies: true,
     signUp: signUpOpen(),
+    signUpGuard,
     email: authEmail(),
   });
   return globalForAuth.shippedAuth;

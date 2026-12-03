@@ -10,7 +10,7 @@ export const source = pgTable("source", {
   id: id(),
   organizationId: uuid()
     .notNull()
-    .references(() => organization.id),
+    .references(() => organization.id, { onDelete: "cascade" }),
   kind: text().notNull(),
   name: text().notNull(),
   config: jsonb().$type<Record<string, unknown>>().notNull().default({}),
@@ -28,7 +28,7 @@ export const sourceScope = pgTable(
   {
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     id: id(),
     sourceId: uuid()
       .notNull()
@@ -52,7 +52,7 @@ export const repo = pgTable(
   {
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     id: id(),
     sourceScopeId: uuid()
       .notNull()
@@ -71,7 +71,7 @@ export const repo = pgTable(
 export const deployable = pgTable("deployable", {
   organizationId: uuid()
     .notNull()
-    .references(() => organization.id),
+    .references(() => organization.id, { onDelete: "cascade" }),
   id: id(),
   repoId: uuid()
     .notNull()
@@ -89,7 +89,7 @@ export const rawDelivery = pgTable(
   {
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     id: id(),
     sourceId: uuid()
       .notNull()
@@ -122,7 +122,7 @@ export const evidenceItem = pgTable(
   {
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     id: id(),
     sourceId: uuid()
       .notNull()
@@ -157,7 +157,7 @@ export const evidenceTransition = pgTable(
   {
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     id: id(),
     evidenceItemId: uuid()
       .notNull()
@@ -177,7 +177,7 @@ export const evidenceEdge = pgTable(
   {
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     id: id(),
     fromItemId: uuid()
       .notNull()
@@ -199,7 +199,7 @@ export const link = pgTable(
   {
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     id: id(),
     featureId: uuid()
       .notNull()
@@ -224,7 +224,7 @@ export const link = pgTable(
 export const workClass = pgTable("work_class", {
   organizationId: uuid()
     .notNull()
-    .references(() => organization.id),
+    .references(() => organization.id, { onDelete: "cascade" }),
   evidenceItemId: uuid()
     .primaryKey()
     .references(() => evidenceItem.id, { onDelete: "cascade" }),

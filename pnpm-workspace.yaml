@@ -3,6 +3,8 @@ packages:
   - "packages/*"
 allowBuilds:
   esbuild: true
+  # Its postinstall re-downloads and rewrites the list; use the published one as is.
+  free-email-domains: false
 permissions:
   drizzle-kit:
     skills: false

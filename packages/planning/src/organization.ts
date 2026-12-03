@@ -57,6 +57,11 @@ export type OrganizationSettings = {
   labels?: { goal?: { singular: string; plural: string } };
   /** When an admin finished or skipped the first-run steps. */
   onboardedAt?: string;
+  /**
+   * Hosted: whether people who sign up with the organization's email domain join it on their
+   * own, as members. On unless an admin turns it off; then they need an invitation.
+   */
+  domainJoin?: boolean;
 };
 
 export type Labels = { goal: string; goals: string };
@@ -80,7 +85,18 @@ export function isOnboarded(org: Organization | null): boolean {
   return Boolean(settingsOf(org).onboardedAt);
 }
 
+/** Whether people with the organization's domain may join without an invitation. */
+export function domainJoinOpen(org: Organization): boolean {
+  return Boolean(org.domain) && settingsOf(org).domainJoin !== false;
+}
+
 export type { Organization };
+
+function uniqueViolation(err: unknown, constraint: string): boolean {
+  const e = (err as { cause?: unknown })?.cause ?? err;
+  const pg = e as { code?: string; constraint?: string };
+  return pg?.code === "23505" && pg.constraint === constraint;
+}
 
 function slugify(name: string): string {
   const slug = name
@@ -170,12 +186,25 @@ async function freeSlug(tx: Executor, base: string): Promise<string> {
 }
 
 /**
- * Creates an organization and makes the actor its first admin. Who may create one (anyone signed
- * in on the hosted service, only platform admins when self-hosted) is decided by the caller.
+ * Creates an organization and makes the actor its first admin. Who may create one, and which
+ * email domain it claims (hosted only), is decided by the caller.
  */
-export async function createOrganization(ctx: ActorContext, input: unknown): Promise<Organization> {
+export async function createOrganization(
+  ctx: ActorContext,
+  input: unknown,
+  opts: { domain?: string | null } = {},
+): Promise<Organization> {
   const data = parse(createInput, input);
+  const domain = opts.domain?.toLowerCase() || null;
   return asSystem(ctx.db, async (tx) => {
+    if (domain) {
+      const [claimed] = await tx
+        .select({ id: schema.organization.id })
+        .from(schema.organization)
+        .where(eq(schema.organization.domain, domain));
+      if (claimed)
+        throw invalid("name", `Someone from ${domain} has already set up your organization.`);
+    }
     let slug: string;
     if (data.slug) {
       const [taken] = await tx
@@ -189,8 +218,16 @@ export async function createOrganization(ctx: ActorContext, input: unknown): Pro
     }
     const [org] = await tx
       .insert(schema.organization)
-      .values({ name: data.name, slug, featureKeyPrefix: data.featureKeyPrefix })
-      .returning();
+      .values({ name: data.name, slug, domain, featureKeyPrefix: data.featureKeyPrefix })
+      .returning()
+      .catch((err: unknown) => {
+        // Two people from one domain at the same moment: the unique index settles it.
+        if (uniqueViolation(err, "organization_domain_uq"))
+          throw invalid("name", `Someone from ${domain} has already set up your organization.`);
+        if (uniqueViolation(err, "organization_slug_key"))
+          throw invalid("slug", "Another organization already uses that address.");
+        throw err;
+      });
     if (!org) throw new Error("organization insert returned nothing");
     await tx
       .insert(schema.member)
@@ -200,7 +237,12 @@ export async function createOrganization(ctx: ActorContext, input: unknown): Pro
       action: "create",
       subjectType: "organization",
       subjectId: org.id,
-      after: { name: org.name, slug: org.slug, featureKeyPrefix: org.featureKeyPrefix },
+      after: {
+        name: org.name,
+        slug: org.slug,
+        domain: org.domain,
+        featureKeyPrefix: org.featureKeyPrefix,
+      },
     });
     return org;
   });
@@ -301,6 +343,31 @@ export async function completeOnboarding(ctx: PlanningContext): Promise<void> {
       subjectId: org.id,
       before: { onboarded: false },
       after: { onboarded: true },
+    });
+  });
+}
+
+/** Turns joining by email domain on or off. Admins only; hosted organizations with a domain. */
+export async function setDomainJoin(ctx: PlanningContext, input: { open: boolean }): Promise<void> {
+  assertAdmin(ctx);
+  await withOrg(ctx, async (tx) => {
+    const org = await requireOrganization(tx, ctx.organizationId);
+    if (!org.domain) throw invalid("open", "This organization has no email domain.");
+    const before = domainJoinOpen(org);
+    if (before === input.open) return;
+    await tx
+      .update(schema.organization)
+      .set({
+        settings: sql`${schema.organization.settings} || ${JSON.stringify({ domainJoin: input.open })}::jsonb`,
+      })
+      .where(eq(schema.organization.id, org.id));
+    await audit(tx, ctx, {
+      organizationId: org.id,
+      action: "update",
+      subjectType: "organization",
+      subjectId: org.id,
+      before: { domainJoin: before },
+      after: { domainJoin: input.open },
     });
   });
 }

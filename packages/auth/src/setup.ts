@@ -1,4 +1,5 @@
 import { type Db, schema, sql } from "@shipped/db";
+import { eq } from "@shipped/db/orm";
 import type { Auth } from "./index";
 
 /** Any fixed number works; it only has to be unique among this app's advisory locks. */
@@ -9,23 +10,41 @@ export async function hasAnyUser(db: Db): Promise<boolean> {
   return rows.length > 0;
 }
 
+/** Whether any platform admin (user.role "admin") exists. */
+export async function hasAnyPlatformAdmin(db: Db): Promise<boolean> {
+  const rows = await db
+    .select({ id: schema.user.id })
+    .from(schema.user)
+    .where(eq(schema.user.role, "admin"))
+    .limit(1);
+  return rows.length > 0;
+}
+
 export type FirstAdminResult =
   | { ok: true; userId: string }
   | { ok: false; reason: "already_set_up" | "invalid"; message: string };
 
 /**
- * Creates the first admin on an empty instance. Refuses once any user exists, so the setup
- * page cannot be used to add accounts later. A transaction-scoped advisory lock stops two
+ * Creates the first platform admin. Self-hosted ("any-user"), this is the first account on an
+ * empty instance, and setup refuses once anyone exists. On the hosted service ("any-admin")
+ * customers sign up on their own, possibly before the operator, so setup stays open until a
+ * platform admin exists; after that, platform admins add others from the admin area. Either way
+ * the setup page cannot be used to add accounts later. A transaction-scoped advisory lock stops two
  * simultaneous submissions from both succeeding.
  */
 export async function createFirstAdmin(
   auth: Auth,
   db: Db,
   input: { name: string; email: string; password: string },
+  opts: { until?: "any-user" | "any-admin" } = {},
 ): Promise<FirstAdminResult> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${FIRST_ADMIN_LOCK})`);
-    const existing = await tx.select({ id: schema.user.id }).from(schema.user).limit(1);
+    const existing = await tx
+      .select({ id: schema.user.id })
+      .from(schema.user)
+      .where(opts.until === "any-admin" ? eq(schema.user.role, "admin") : undefined)
+      .limit(1);
     if (existing.length > 0) {
       return {
         ok: false,

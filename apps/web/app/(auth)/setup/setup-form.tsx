@@ -4,7 +4,7 @@ import { MIN_PASSWORD_LENGTH } from "@shipped/auth/rules";
 import { useActionState } from "react";
 import { type SetupState, setupAction } from "./actions";
 
-export function SetupForm() {
+export function SetupForm({ submit = "Create admin" }: { submit?: string }) {
   const [state, action, pending] = useActionState<SetupState, FormData>(setupAction, {});
   return (
     <form className="keel-form" action={action}>
@@ -51,7 +51,7 @@ export function SetupForm() {
         </p>
       ) : null}
       <button className="keel-btn keel-btn--primary" type="submit" disabled={pending}>
-        {pending ? "Creating" : "Create admin"}
+        {pending ? "Creating" : submit}
       </button>
     </form>
   );

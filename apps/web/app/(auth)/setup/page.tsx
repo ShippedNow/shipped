@@ -1,14 +1,38 @@
-import { hasAnyUser } from "@shipped/auth";
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { getDb } from "@/lib/db";
-import { setupCodeConfigured } from "@/lib/setup-code";
+import { notFound, redirect } from "next/navigation";
+import { mode } from "@/lib/mode";
+import { onPlatformHost, platformHost } from "@/lib/platform";
+import { setupCodeConfigured, setupOpen } from "@/lib/setup-code";
 import { SetupForm } from "./setup-form";
 
 export const metadata: Metadata = { title: "Set up" };
 
 export default async function SetupPage() {
-  if (await hasAnyUser(getDb())) redirect("/sign-in");
+  const hosted = mode() === "hosted";
+  // Hosted, setup makes the master admin, and belongs on the admin host when there is one.
+  if (hosted && platformHost() && !(await onPlatformHost())) notFound();
+  if (!(await setupOpen())) redirect("/sign-in");
+
+  if (hosted)
+    return (
+      <section className="keel-panel auth-panel">
+        <h1 className="keel-panel__title">Create the master admin</h1>
+        {setupCodeConfigured() ? (
+          <>
+            <p>
+              The master admin sees every organization and login on this Shipped and can add other
+              master admins. The setup code is the SHIPPED_SETUP_CODE secret, so only whoever
+              deployed Shipped can claim it. Customers don't use this page; they sign up.
+            </p>
+            <SetupForm submit="Create master admin" />
+          </>
+        ) : (
+          <p className="keel-alert">
+            Setup is closed because SHIPPED_SETUP_CODE is not set. Set it, then reload this page.
+          </p>
+        )}
+      </section>
+    );
 
   return (
     <section className="keel-panel auth-panel">

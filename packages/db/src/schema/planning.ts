@@ -16,26 +16,38 @@ import { createdAt, id, pgTable, ts, updatedAt } from "./columns";
 
 // Planning tables are written by people and by MCP tools, always through @shipped/planning.
 // Every root table carries organization_id, even though an instance holds one organization today.
-// Nothing is deleted in v1: rows are archived (archived_at) and stay readable.
+// People archive rows (archived_at) rather than delete them. Only a platform admin deleting a whole
+// organization removes rows, through the cascades on organization_id.
 // `version` goes up by one on every write, so an edit based on an old read is refused.
 
 const version = () => integer().notNull().default(1);
 const archivedAt = () => ts();
 const ownerId = () => uuid().references(() => user.id, { onDelete: "set null" });
 
-export const organization = pgTable("organization", {
-  id: id(),
-  name: text().notNull(),
-  slug: text().notNull().unique(),
-  // Feature keys are <prefix>-<number>, like SHP-142. The prefix is fixed once a key exists.
-  featureKeyPrefix: text().notNull(),
-  nextFeatureNumber: integer().notNull().default(1),
-  nextInitiativeNumber: integer().notNull().default(1),
-  settings: jsonb().$type<Record<string, unknown>>().notNull().default({}),
-  version: version(),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const organization = pgTable(
+  "organization",
+  {
+    id: id(),
+    name: text().notNull(),
+    slug: text().notNull().unique(),
+    // Hosted service: the email domain this organization owns (acme.com), lower case. The first
+    // person to sign up from a domain creates its organization; later sign-ups join it. Null for
+    // self-hosted organizations and ones a platform admin made without a domain.
+    domain: text(),
+    // Set by a platform admin. Members see a notice instead of the organization; data is kept.
+    suspendedAt: ts(),
+    suspendedReason: text(),
+    // Feature keys are <prefix>-<number>, like SHP-142. The prefix is fixed once a key exists.
+    featureKeyPrefix: text().notNull(),
+    nextFeatureNumber: integer().notNull().default(1),
+    nextInitiativeNumber: integer().notNull().default(1),
+    settings: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    version: version(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("organization_domain_uq").on(t.domain)],
+);
 
 export const MEMBER_ROLES = ["admin", "member"] as const;
 
@@ -69,7 +81,7 @@ export const productGroup = pgTable(
     id: id(),
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     key: text().notNull(),
     name: text().notNull(),
     version: version(),
@@ -86,7 +98,7 @@ export const goal = pgTable(
     id: id(),
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     // Company goals have no product group.
     productGroupId: uuid().references(() => productGroup.id),
     parentGoalId: uuid().references((): AnyPgColumn => goal.id),
@@ -110,7 +122,7 @@ export const initiative = pgTable(
     id: id(),
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     // <prefix>-I<number>, like SHP-I7. Never changes.
     key: text().notNull(),
     title: text().notNull(),
@@ -138,7 +150,7 @@ export const initiativeGoal = pgTable(
   {
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     initiativeId: uuid()
       .notNull()
       .references(() => initiative.id, { onDelete: "cascade" }),
@@ -158,7 +170,7 @@ export const release = pgTable(
     id: id(),
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     productGroupId: uuid()
       .notNull()
       .references(() => productGroup.id),
@@ -179,7 +191,7 @@ export const feature = pgTable(
     id: id(),
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     // <prefix>-<number>, like SHP-142. Opaque: no product group in it, because features move.
     // Never changes after it is issued.
     key: text().notNull(),
@@ -212,7 +224,7 @@ export const featureKeyAlias = pgTable(
   {
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     alias: text().notNull(),
     featureId: uuid()
       .notNull()
@@ -233,7 +245,7 @@ export const dependency = pgTable(
   {
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     id: id(),
     fromFeatureId: uuid()
       .notNull()

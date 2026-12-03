@@ -79,8 +79,37 @@ them from the menu at the top left, like Slack workspaces.
   which has neither. Locally, `pnpm db:up` creates an ordinary `shipped_app` role and database
   for the app; tests create each database owned by an ordinary role. `packages/planning/src/tenancy.test.ts`
   checks isolation.
-- Who may create an organization: anyone signed in when hosted, platform admins when
-  self-hosted (`lib/mode.ts`).
+- Who may create an organization (`lib/onboarding.ts`): self-hosted, platform admins. Hosted,
+  one organization per company email domain: the first person to sign up from acme.com creates
+  Acme and is its admin (no code needed). Later colleagues join it as members on their own once
+  their email is confirmed, unless Acme's admins switch to invitation only (Admin →
+  Organization); someone an admin removed only comes back by invitation. Organization
+  deletion cascades through `organization_id` on every table.
+
+## Work email
+
+Hosted sign-up refuses free and disposable providers: the `free-email-domains` list (about
+35,000 domains) plus master admins' own block and allow rules (`email_domain_rule`). The check
+runs on Better Auth's `/sign-up/email` endpoint itself, not only in the form. Invitations skip
+it, so an admin can bring in a contractor's gmail address.
+
+## Master admin area
+
+Every organization and login, for the people who run Shipped: overview, organizations
+(suspend, reactivate, delete), users (ban, sign out everywhere, "Sign in as"), master admins,
+email domain rules, an activity log (`platform_audit`, kept after deletions) and instance status.
+
+- Master admins are platform admins (`user.role = "admin"`). The first is created at `/setup`
+  on the admin host with `SHIPPED_SETUP_CODE`; setup closes once one exists. They add others
+  by email.
+- With `PLATFORM_ADMIN_HOST` set (admin.shipped.now), the proxy serves `app/platform` at that
+  host's root and nothing else there but sign-in and password reset; `/platform` is a 404 on
+  the app. The admin host has its own session cookie. Without the variable, it's `/platform`.
+- "Sign in as": the admin host makes a one-time code (hashed, one minute) and sends the browser
+  to the app's `/api/impersonate`, which trades it for a session marked `impersonated_by`,
+  lasting at most an hour. The app shows a banner with Stop. Master admins and banned users
+  can't be impersonated.
+- Suspended organizations show members a notice; their data stays, and joining by domain stops.
 
 ## Email
 
@@ -89,9 +118,9 @@ With `POSTMARK_SERVER_TOKEN` set, Shipped uses it; in development without a toke
 printed to the server log, links included; in production without one, nothing that needs email
 is offered.
 
-- Hosted (`SHIPPED_MODE=hosted`) with email: anyone can sign up at `/sign-up`, and must confirm
-  their address before they can sign in. The confirmation link signs them in, and they create an
-  organization or accept an invitation. Accounts made by setup or by accepting an invitation
+- Hosted (`SHIPPED_MODE=hosted`) with email: anyone with a work address can sign up at
+  `/sign-up`, and must confirm it before they can sign in. The confirmation link signs them in,
+  and they join their company's organization or create it (see Tenancy). Accounts made by setup or by accepting an invitation
   count as confirmed.
 - "Forgot your password?" appears wherever email works. Reset links last an hour, and the answer
   is the same whether or not the address has an account.
@@ -107,9 +136,11 @@ is offered.
 
 Local email and password, through Better Auth. Entra SSO comes later as a second method.
 
-- Public sign-up exists only when hosted with email (see Email). On an empty instance, `/sign-in` sends you to `/setup`, which
-  creates the first platform admin and signs them in; they then create the first organization. Setup needs the `SHIPPED_SETUP_CODE` secret, so a
-  stranger who finds the instance first cannot claim it. Without that variable, setup is closed.
+- Public sign-up exists only when hosted with email (see Email). Self-hosted, on an empty
+  instance `/sign-in` sends you to `/setup`, which creates the first platform admin and signs
+  them in; they then create the first organization. Hosted, setup creates the master admin, on
+  the admin host. Setup needs the `SHIPPED_SETUP_CODE` secret, so a stranger who finds the
+  instance first cannot claim it. Without that variable, setup is closed.
 - Everyone else joins an organization by invitation. An organization admin creates a link at
   Admin → Team (or in the first-run steps) and sends it themselves; there is no email delivery
   yet. The link works once, expires after 7 days, and is replaced if the same address is invited
@@ -118,7 +149,7 @@ Local email and password, through Better Auth. Entra SSO comes later as a second
   link alone can never attach an existing account.
 - Organization admins change roles and remove people at Admin → Team. Removing someone takes
   away that organization only; their login and other organizations stay. Each organization keeps
-  at least one admin. Platform admins can set a password by hand on the Instance page.
+  at least one admin. Master admins can set a password by hand on the Instance page.
 - Sign-in is limited to 5 attempts a minute per address. Limits are stored in Postgres, so they
   hold across machines.
 - `proxy.ts` only redirects requests that have no session cookie. Every page and server action
@@ -130,6 +161,7 @@ Local email and password, through Better Auth. Entra SSO comes later as a second
 | `BETTER_AUTH_SECRET`          | Signs session cookies. `openssl rand -base64 32`                                                                      |
 | `SHIPPED_SETUP_CODE`          | One-time code to create the first admin. `openssl rand -hex 16`                                                       |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Optional. Extra origins, comma separated, where sign-in also works. The instance's `<app>.fly.dev` is always trusted. |
+| `PLATFORM_ADMIN_HOST`         | Optional. Hostname of the master admin area, like `admin.shipped.now`. Trusted for sign-in automatically.             |
 
 ## Planning data
 
@@ -213,7 +245,9 @@ deploy/fly/deploy.sh shipped-test --ha=false --env DATABASE_POOL_MAX=5
 The test instance answers at https://app.shipped.now (A and AAAA records at Namecheap pointing
 at the app's Fly IPs; `fly certs check app.shipped.now -a shipped-test` shows the certificate),
 and still at https://shipped-test.fly.dev. `BETTER_AUTH_URL` is `https://app.shipped.now`, so
-invitation links and the GitHub App use that hostname.
+invitation links and the GitHub App use that hostname. The master admin area is at
+https://admin.shipped.now (`PLATFORM_ADMIN_HOST`; a CNAME to `shipped-test.fly.dev` and
+`fly certs add admin.shipped.now -a shipped-test`).
 
 The deploy runs migrations as a release command before any new machine starts. A failed
 migration stops the deploy and leaves the old version running.

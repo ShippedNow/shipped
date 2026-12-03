@@ -15,7 +15,10 @@ export default async function SignUpPage() {
   return (
     <section className="keel-panel auth-panel">
       <h1 className="keel-panel__title">Create your Shipped account</h1>
-      <p>Then create your organization, or join one you've been invited to.</p>
+      <p>
+        Use your work email. If your company already uses Shipped, you'll join it; if not, you'll
+        set it up.
+      </p>
       <SignUpForm />
       <p className="keel-meta">
         Already have an account? <Link href="/sign-in">Sign in</Link>
