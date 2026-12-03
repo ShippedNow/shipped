@@ -161,7 +161,7 @@ Local email and password, through Better Auth. Entra SSO comes later as a second
 | `BETTER_AUTH_SECRET`          | Signs session cookies. `openssl rand -base64 32`                                                                      |
 | `SHIPPED_SETUP_CODE`          | One-time code to create the first admin. `openssl rand -hex 16`                                                       |
 | `BETTER_AUTH_TRUSTED_ORIGINS` | Optional. Extra origins, comma separated, where sign-in also works. The instance's `<app>.fly.dev` is always trusted. |
-| `PLATFORM_ADMIN_HOST`         | Optional. Hostname of the master admin area, like `admin.shipped.now`. Trusted for sign-in automatically.              |
+| `PLATFORM_ADMIN_HOST`         | Optional. Hostname of the master admin area, like `admin.shipped.now`. Trusted for sign-in automatically.             |
 
 ## Planning data
 
