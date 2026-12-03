@@ -7,7 +7,9 @@ import {
   audit,
   defined,
   type Executor,
+  type OrgScope,
   requireOrganization,
+  withOrg,
 } from "./base";
 import {
   assertCanEditPlanning,
@@ -69,29 +71,33 @@ function selectGoals(db: Executor) {
 }
 
 export async function listGoals(
-  db: Executor,
+  scope: OrgScope,
   options: { includeArchived?: boolean; productGroupId?: string | null } = {},
 ): Promise<GoalRow[]> {
-  const org = await requireOrganization(db);
-  return selectGoals(db)
-    .where(
-      and(
-        eq(t.organizationId, org.id),
-        options.includeArchived ? undefined : isNull(t.archivedAt),
-        options.productGroupId === undefined
-          ? undefined
-          : options.productGroupId === null
-            ? isNull(t.productGroupId)
-            : eq(t.productGroupId, options.productGroupId),
-      ),
-    )
-    .orderBy(asc(t.title));
+  return withOrg(scope, async (db) => {
+    const org = { id: scope.organizationId };
+    return selectGoals(db)
+      .where(
+        and(
+          eq(t.organizationId, org.id),
+          options.includeArchived ? undefined : isNull(t.archivedAt),
+          options.productGroupId === undefined
+            ? undefined
+            : options.productGroupId === null
+              ? isNull(t.productGroupId)
+              : eq(t.productGroupId, options.productGroupId),
+        ),
+      )
+      .orderBy(asc(t.title));
+  });
 }
 
-export async function getGoal(db: Executor, id: string): Promise<GoalRow | null> {
-  const org = await requireOrganization(db);
-  const [row] = await selectGoals(db).where(and(eq(t.id, id), eq(t.organizationId, org.id)));
-  return row ?? null;
+export async function getGoal(scope: OrgScope, id: string): Promise<GoalRow | null> {
+  return withOrg(scope, async (db) => {
+    const org = { id: scope.organizationId };
+    const [row] = await selectGoals(db).where(and(eq(t.id, id), eq(t.organizationId, org.id)));
+    return row ?? null;
+  });
 }
 
 /** Refuses a parent that is the goal itself or one of its descendants. */
@@ -112,8 +118,8 @@ async function assertNoCycle(tx: Executor, goalId: string, parentId: string) {
 export async function createGoal(ctx: PlanningContext, input: unknown): Promise<Goal> {
   const data = parse(createInput, input);
   assertCanEditPlanning(ctx, data.productGroupId);
-  return ctx.db.transaction(async (tx) => {
-    const org = await requireOrganization(tx);
+  return withOrg(ctx, async (tx) => {
+    const org = await requireOrganization(tx, ctx.organizationId);
     await checkRef(
       tx,
       schema.productGroup,
@@ -123,7 +129,7 @@ export async function createGoal(ctx: PlanningContext, input: unknown): Promise<
       "product group",
     );
     await checkRef(tx, t, org.id, data.parentGoalId, "parentGoalId", "parent goal");
-    await checkOwner(tx, data.ownerId);
+    await checkOwner(tx, org.id, data.ownerId);
     const [row] = await tx
       .insert(t)
       .values({
@@ -155,8 +161,8 @@ export async function createGoal(ctx: PlanningContext, input: unknown): Promise<
 
 export async function updateGoal(ctx: PlanningContext, input: unknown): Promise<Goal> {
   const data = parse(updateInput, input);
-  return ctx.db.transaction(async (tx) => {
-    const org = await requireOrganization(tx);
+  return withOrg(ctx, async (tx) => {
+    const org = await requireOrganization(tx, ctx.organizationId);
     const [current] = await tx
       .select()
       .from(t)
@@ -184,7 +190,7 @@ export async function updateGoal(ctx: PlanningContext, input: unknown): Promise<
       if (data.parentGoalId !== current.parentGoalId)
         await assertNoCycle(tx, current.id, data.parentGoalId);
     }
-    if (data.ownerId !== current.ownerId) await checkOwner(tx, data.ownerId);
+    if (data.ownerId !== current.ownerId) await checkOwner(tx, org.id, data.ownerId);
 
     const next = defined({
       title: data.title,

@@ -1,7 +1,8 @@
 # Shipped
 
-Planning that computes status from what merged and shipped. One instance per customer:
-a Next.js web app, a worker and a Postgres database, all from one image.
+Planning that computes status from what merged and shipped. A Next.js web app, a worker and a
+Postgres database, all from one image. The same code runs the shared hosted service
+(app.shipped.now, many customers, `SHIPPED_MODE=hosted`) and a customer's own self-hosted copy.
 
 ## Layout
 
@@ -57,20 +58,46 @@ pnpm dev          # web on http://localhost:3000, plus the worker
 - Change the schema, run `pnpm db:generate`, and commit the generated folder. CI fails if the
   schema and the migrations disagree.
 
+## Organizations and tenancy
+
+One database holds many organizations. A person can belong to several and switches between
+them from the menu at the top left, like Slack workspaces.
+
+- URLs carry the organization: `app.shipped.now/acme/features/ACM-142`. Every page and server
+  action under `/[org]` checks that the signed-in person is a member (`lib/org.ts`); anyone else
+  gets a 404, whether or not the organization exists. Slugs are chosen at creation, can't change,
+  and can't shadow app routes (`RESERVED_SLUGS`).
+- `member` holds who belongs where and as what (admin or member). `user.role = "admin"` means a
+  platform admin, who runs the instance; it gives no access to an organization's data.
+- Row-level security is the backstop. Every tenant table has a `tenant_isolation` policy, forced
+  on the table owner too. Planning code runs inside `withOrg(scope, …)`, which sets `app.org_id`
+  for the transaction; a query outside it sees no tenant rows, and one that forgets its
+  `organization_id` filter still sees only its own organization. `asSystem(…)` lifts the policies
+  for the few paths that must cross organizations (creating one, the switcher, invitation tokens,
+  webhook intake); keep each use small.
+- Superusers and `BYPASSRLS` roles skip the policies. On Fly the app connects as `schema_admin`,
+  which has neither. Locally, `pnpm db:up` creates an ordinary `shipped_app` role and database
+  for the app; tests create each database owned by an ordinary role. `packages/planning/src/tenancy.test.ts`
+  checks isolation.
+- Who may create an organization: anyone signed in when hosted, platform admins when
+  self-hosted (`lib/mode.ts`). Public sign-up for the hosted service comes with email delivery.
+
 ## Sign-in
 
 Local email and password, through Better Auth. Entra SSO comes later as a second method.
 
-- There is no public sign-up. On an empty instance, `/sign-in` sends you to `/setup`, which
-  creates the first admin and signs them in. Setup needs the `SHIPPED_SETUP_CODE` secret, so a
+- There is no public sign-up yet. On an empty instance, `/sign-in` sends you to `/setup`, which
+  creates the first platform admin and signs them in; they then create the first organization. Setup needs the `SHIPPED_SETUP_CODE` secret, so a
   stranger who finds the instance first cannot claim it. Without that variable, setup is closed.
-- Everyone else joins by invitation. An admin creates a link at Admin → Team (or in the first-run
-  steps) and sends it themselves; there is no email delivery yet. The link works once, expires
-  after 7 days, and is replaced if the same address is invited again. Only a SHA-256 hash of the
-  token is stored. The person chooses their own password (at least 12 characters) and is signed in.
-- Admins change roles (member or admin) and remove or restore access at Admin → Team. Removing
-  access bans the account and signs it out; what the person owned and wrote stays. Shipped keeps
-  at least one admin. Setting a password by hand is still there for forgotten passwords.
+- Everyone else joins an organization by invitation. An organization admin creates a link at
+  Admin → Team (or in the first-run steps) and sends it themselves; there is no email delivery
+  yet. The link works once, expires after 7 days, and is replaced if the same address is invited
+  again. Only a SHA-256 hash of the token is stored. Someone new chooses a password (at least 12
+  characters) and is signed in; someone who already has a login signs in first, then joins, so a
+  link alone can never attach an existing account.
+- Organization admins change roles and remove people at Admin → Team. Removing someone takes
+  away that organization only; their login and other organizations stay. Each organization keeps
+  at least one admin. Platform admins can set a password by hand on the Instance page.
 - Sign-in is limited to 5 attempts a minute per address. Limits are stored in Postgres, so they
   hold across machines.
 - `proxy.ts` only redirects requests that have no session cookie. Every page and server action
@@ -88,8 +115,8 @@ Local email and password, through Better Auth. Entra SSO comes later as a second
 Goals, initiatives, features, releases, dependencies and product groups (PLN-1, PLN-2). Every
 read and write goes through `@shipped/planning`, which the MCP tools will call too.
 
-- After the first admin signs in, `/welcome` walks them through setup: name the organization and
-  choose the feature key prefix, add product groups, invite the team, set goals, and add the first
+- After an organization is created, `/<org>/welcome` walks its admin through setup: check the
+  name and feature key prefix, add product groups, invite the team, set goals, and add the first
   initiatives. Each step shows as done from the data itself; any step can be skipped. Until an
   admin presses Finish, admins land on `/welcome` and see a "Finish setup" link.
 - Admins can rename goals (to Objectives, Outcomes, OKRs…) under Admin → Organization. The label
@@ -104,8 +131,8 @@ read and write goes through `@shipped/planning`, which the MCP tools will call t
   of overwriting someone else's change.
 - Every write lands in `audit_log` with who made it and through which client (ADM-3). Each item's
   page shows its history.
-- Until per-group roles exist (ADM-2), any signed-in person can edit planning data; only admins
-  manage the organization and product groups. The check lives in `assertCanEditPlanning`.
+- Until per-group roles exist (ADM-2), any member can edit their organization's planning data;
+  only organization admins manage the organization, its people and product groups. The check lives in `assertCanEditPlanning`.
 
 ## GitHub
 
@@ -136,7 +163,9 @@ GitHub's manifest flow; [docs/setup/github-app.md](docs/setup/github-app.md) wal
 
 ## Deploying to Fly.io
 
-Each instance is its own Fly app with its own database. One-time setup for an instance:
+The hosted service is one Fly app and one database for every customer (`shipped-test` today,
+with `SHIPPED_MODE=hosted`). A customer who self-hosts on Fly follows the same steps with their
+own app, without `SHIPPED_MODE`. One-time setup:
 
 ```sh
 fly apps create <app> --org <org>

@@ -7,7 +7,9 @@ import {
   audit,
   defined,
   type Executor,
+  type OrgScope,
   requireOrganization,
+  withOrg,
 } from "./base";
 import {
   assertCanEditPlanning,
@@ -66,32 +68,36 @@ function selectReleases(db: Executor) {
 }
 
 export async function listReleases(
-  db: Executor,
+  scope: OrgScope,
   options: { includeArchived?: boolean; productGroupId?: string } = {},
 ): Promise<ReleaseRow[]> {
-  const org = await requireOrganization(db);
-  return selectReleases(db)
-    .where(
-      and(
-        eq(t.organizationId, org.id),
-        options.includeArchived ? undefined : isNull(t.archivedAt),
-        options.productGroupId ? eq(t.productGroupId, options.productGroupId) : undefined,
-      ),
-    )
-    .orderBy(sql`${t.targetDate} asc nulls last`, asc(t.name));
+  return withOrg(scope, async (db) => {
+    const org = { id: scope.organizationId };
+    return selectReleases(db)
+      .where(
+        and(
+          eq(t.organizationId, org.id),
+          options.includeArchived ? undefined : isNull(t.archivedAt),
+          options.productGroupId ? eq(t.productGroupId, options.productGroupId) : undefined,
+        ),
+      )
+      .orderBy(sql`${t.targetDate} asc nulls last`, asc(t.name));
+  });
 }
 
-export async function getRelease(db: Executor, id: string): Promise<ReleaseRow | null> {
-  const org = await requireOrganization(db);
-  const [row] = await selectReleases(db).where(and(eq(t.id, id), eq(t.organizationId, org.id)));
-  return row ?? null;
+export async function getRelease(scope: OrgScope, id: string): Promise<ReleaseRow | null> {
+  return withOrg(scope, async (db) => {
+    const org = { id: scope.organizationId };
+    const [row] = await selectReleases(db).where(and(eq(t.id, id), eq(t.organizationId, org.id)));
+    return row ?? null;
+  });
 }
 
 export async function createRelease(ctx: PlanningContext, input: unknown): Promise<Release> {
   const data = parse(createInput, input);
   assertCanEditPlanning(ctx, data.productGroupId);
-  return ctx.db.transaction(async (tx) => {
-    const org = await requireOrganization(tx);
+  return withOrg(ctx, async (tx) => {
+    const org = await requireOrganization(tx, ctx.organizationId);
     await checkRef(
       tx,
       schema.productGroup,
@@ -123,8 +129,8 @@ export async function createRelease(ctx: PlanningContext, input: unknown): Promi
 
 export async function updateRelease(ctx: PlanningContext, input: unknown): Promise<Release> {
   const data = parse(updateInput, input);
-  return ctx.db.transaction(async (tx) => {
-    const org = await requireOrganization(tx);
+  return withOrg(ctx, async (tx) => {
+    const org = await requireOrganization(tx, ctx.organizationId);
     const [current] = await tx
       .select()
       .from(t)

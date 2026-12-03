@@ -1,4 +1,4 @@
-import { type Db, schema, sql } from "@shipped/db";
+import { type Db, schema, sql, type Tx, withOrg } from "@shipped/db";
 import { and, eq, inArray } from "@shipped/db/orm";
 import {
   type AppCredentials,
@@ -12,7 +12,6 @@ import {
 // installation is one `source` (kind "github"); each repository it can see is a `source_scope`
 // (kind "repo") with a `repo` row. A delivery is only a hint: later jobs fetch current state.
 
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Executor = Db | Tx;
 
 export type SourceConfig = {
@@ -83,12 +82,19 @@ async function ensureSource(
 }
 
 /** Adds or refreshes repositories, and marks them healthy again if they had been removed. */
-async function upsertRepos(tx: Tx, sourceId: string, repos: RepoRef[]) {
+async function upsertRepos(tx: Tx, organizationId: string, sourceId: string, repos: RepoRef[]) {
   for (const r of repos) {
     const externalId = String(r.id);
     const [scope] = await tx
       .insert(schema.sourceScope)
-      .values({ sourceId, kind: "repo", externalId, name: r.full_name, hookStatus: "healthy" })
+      .values({
+        organizationId,
+        sourceId,
+        kind: "repo",
+        externalId,
+        name: r.full_name,
+        hookStatus: "healthy",
+      })
       .onConflictDoUpdate({
         target: [
           schema.sourceScope.sourceId,
@@ -102,6 +108,7 @@ async function upsertRepos(tx: Tx, sourceId: string, repos: RepoRef[]) {
     await tx
       .insert(schema.repo)
       .values({
+        organizationId,
         sourceScopeId: scope.id,
         externalId,
         name: r.full_name,
@@ -164,7 +171,7 @@ export async function recordDelivery(db: Db, input: DeliveryInput): Promise<Deli
   const installationId = p.installation?.id;
   if (typeof installationId !== "number") return { stored: false, reason: "no_installation" };
 
-  return db.transaction(async (tx) => {
+  return withOrg({ db, organizationId: input.organizationId }, async (tx) => {
     let source: typeof schema.source.$inferSelect;
     if (input.eventType === "installation") {
       const status =
@@ -181,7 +188,7 @@ export async function recordDelivery(db: Db, input: DeliveryInput): Promise<Deli
         status,
       );
       if (p.action === "created" && p.repositories)
-        await upsertRepos(tx, source.id, p.repositories);
+        await upsertRepos(tx, source.organizationId, source.id, p.repositories);
     } else {
       source = await ensureSource(
         tx,
@@ -190,7 +197,7 @@ export async function recordDelivery(db: Db, input: DeliveryInput): Promise<Deli
         input.eventType === "installation_repositories" ? p.installation?.account : undefined,
       );
       if (input.eventType === "installation_repositories") {
-        await upsertRepos(tx, source.id, p.repositories_added ?? []);
+        await upsertRepos(tx, source.organizationId, source.id, p.repositories_added ?? []);
         await disableRepos(
           tx,
           source.id,
@@ -202,13 +209,14 @@ export async function recordDelivery(db: Db, input: DeliveryInput): Promise<Deli
         ["renamed", "transferred", "edited"].includes(p.action ?? "")
       ) {
         // Names and URLs are mutable attributes; the repository ID is what we key on.
-        await upsertRepos(tx, source.id, [p.repository]);
+        await upsertRepos(tx, source.organizationId, source.id, [p.repository]);
       }
     }
 
     const inserted = await tx
       .insert(schema.rawDelivery)
       .values({
+        organizationId: input.organizationId,
         sourceId: source.id,
         deliveryId: input.deliveryId,
         eventType: input.eventType,
@@ -240,7 +248,7 @@ export async function syncInstallations(
     const token = await createInstallationToken(creds, inst.id, f);
     const list = await listInstallationRepos(token, f);
     repos += list.length;
-    await db.transaction(async (tx) => {
+    await withOrg({ db, organizationId }, async (tx) => {
       const source = await ensureSource(
         tx,
         organizationId,
@@ -248,7 +256,7 @@ export async function syncInstallations(
         inst.account,
         inst.suspended_at ? "paused" : "active",
       );
-      await upsertRepos(tx, source.id, list);
+      await upsertRepos(tx, source.organizationId, source.id, list);
     });
   }
   return { installations: installations.length, repos };

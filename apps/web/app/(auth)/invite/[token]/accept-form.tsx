@@ -3,21 +3,33 @@
 import { MIN_PASSWORD_LENGTH } from "@shipped/auth/rules";
 import Link from "next/link";
 import { useActionState } from "react";
-import { type AcceptState, acceptInvitationAction } from "./actions";
+import { SignOutButton } from "@/components/sign-out-button";
+import {
+  type AcceptState,
+  acceptInvitationAction,
+  type JoinState,
+  joinInvitationAction,
+} from "./actions";
 
+/** A new login: name and password. */
 export function AcceptForm({ token, defaultName }: { token: string; defaultName: string }) {
   const [state, action, pending] = useActionState<AcceptState, FormData>(
     acceptInvitationAction,
     {},
   );
-  if (state.gone)
+  if (state.gone || state.signIn)
     return (
       <>
         <p className="keel-alert" role="alert">
           {state.error}
         </p>
-        <Link className="keel-btn" href="/sign-in">
-          Go to sign in
+        <Link
+          className="keel-btn keel-btn--primary"
+          href={
+            state.signIn ? `/sign-in?next=${encodeURIComponent(`/invite/${token}`)}` : "/sign-in"
+          }
+        >
+          Sign in
         </Link>
       </>
     );
@@ -54,6 +66,34 @@ export function AcceptForm({ token, defaultName }: { token: string; defaultName:
       ) : null}
       <button className="keel-btn keel-btn--primary" type="submit" disabled={pending}>
         {pending ? "Joining" : "Join"}
+      </button>
+    </form>
+  );
+}
+
+/** Already signed in: one button. */
+export function JoinForm({ token, orgName }: { token: string; orgName: string }) {
+  const [state, action, pending] = useActionState<JoinState, FormData>(joinInvitationAction, {});
+  if (state.error)
+    return (
+      <>
+        <p className="keel-alert" role="alert">
+          {state.error}
+        </p>
+        {state.wrongAccount ? (
+          <SignOutButton />
+        ) : (
+          <Link className="keel-btn" href="/">
+            Go to Shipped
+          </Link>
+        )}
+      </>
+    );
+  return (
+    <form className="keel-form" action={action}>
+      <input type="hidden" name="token" value={token} />
+      <button className="keel-btn keel-btn--primary" type="submit" disabled={pending}>
+        {pending ? "Joining" : `Join ${orgName}`}
       </button>
     </form>
   );

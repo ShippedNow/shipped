@@ -7,8 +7,10 @@ import {
   audit,
   defined,
   type Executor,
+  type OrgScope,
   requireOrganization,
   type Tx,
+  withOrg,
 } from "./base";
 import {
   assertCanEditPlanning,
@@ -76,44 +78,56 @@ function selectInitiatives(db: Executor) {
 }
 
 export async function listInitiatives(
-  db: Executor,
+  scope: OrgScope,
   options: { includeArchived?: boolean; goalId?: string } = {},
 ): Promise<InitiativeRow[]> {
-  const org = await requireOrganization(db);
-  return selectInitiatives(db)
-    .where(
-      and(
-        eq(t.organizationId, org.id),
-        options.includeArchived ? undefined : isNull(t.archivedAt),
-        options.goalId
-          ? inArray(
-              t.id,
-              db
-                .select({ id: schema.initiativeGoal.initiativeId })
-                .from(schema.initiativeGoal)
-                .where(eq(schema.initiativeGoal.goalId, options.goalId)),
-            )
-          : undefined,
-      ),
-    )
-    .orderBy(sql`${t.targetEnd} asc nulls last`, asc(t.title));
+  return withOrg(scope, async (db) => {
+    const org = { id: scope.organizationId };
+    return selectInitiatives(db)
+      .where(
+        and(
+          eq(t.organizationId, org.id),
+          options.includeArchived ? undefined : isNull(t.archivedAt),
+          options.goalId
+            ? inArray(
+                t.id,
+                db
+                  .select({ id: schema.initiativeGoal.initiativeId })
+                  .from(schema.initiativeGoal)
+                  .where(eq(schema.initiativeGoal.goalId, options.goalId)),
+              )
+            : undefined,
+        ),
+      )
+      .orderBy(sql`${t.targetEnd} asc nulls last`, asc(t.title));
+  });
 }
 
-export async function getInitiativeByKey(db: Executor, key: string): Promise<InitiativeRow | null> {
-  const org = await requireOrganization(db);
-  const [row] = await selectInitiatives(db).where(
-    and(eq(t.organizationId, org.id), eq(t.key, key.toUpperCase())),
-  );
-  return row ?? null;
+export async function getInitiativeByKey(
+  scope: OrgScope,
+  key: string,
+): Promise<InitiativeRow | null> {
+  return withOrg(scope, async (db) => {
+    const org = { id: scope.organizationId };
+    const [row] = await selectInitiatives(db).where(
+      and(eq(t.organizationId, org.id), eq(t.key, key.toUpperCase())),
+    );
+    return row ?? null;
+  });
 }
 
 /** The goals an initiative serves (initiative_goal). */
-export async function listInitiativeGoalIds(db: Executor, initiativeId: string): Promise<string[]> {
-  const rows = await db
-    .select({ goalId: schema.initiativeGoal.goalId })
-    .from(schema.initiativeGoal)
-    .where(eq(schema.initiativeGoal.initiativeId, initiativeId));
-  return rows.map((r) => r.goalId);
+export async function listInitiativeGoalIds(
+  scope: OrgScope,
+  initiativeId: string,
+): Promise<string[]> {
+  return withOrg(scope, async (db) => {
+    const rows = await db
+      .select({ goalId: schema.initiativeGoal.goalId })
+      .from(schema.initiativeGoal)
+      .where(eq(schema.initiativeGoal.initiativeId, initiativeId));
+    return rows.map((r) => r.goalId);
+  });
 }
 
 function assertDatesOrdered(start: string | null | undefined, end: string | null | undefined) {
@@ -134,7 +148,7 @@ async function issueInitiativeKey(tx: Tx, organizationId: string): Promise<strin
   return formatInitiativeKey(row.prefix, row.n - 1);
 }
 
-async function setGoals(tx: Tx, initiativeId: string, goalIds: string[]) {
+async function setGoals(tx: Tx, organizationId: string, initiativeId: string, goalIds: string[]) {
   await tx
     .delete(schema.initiativeGoal)
     .where(eq(schema.initiativeGoal.initiativeId, initiativeId));
@@ -142,15 +156,15 @@ async function setGoals(tx: Tx, initiativeId: string, goalIds: string[]) {
   if (unique.length)
     await tx
       .insert(schema.initiativeGoal)
-      .values(unique.map((goalId) => ({ initiativeId, goalId })));
+      .values(unique.map((goalId) => ({ organizationId, initiativeId, goalId })));
 }
 
 export async function createInitiative(ctx: PlanningContext, input: unknown): Promise<Initiative> {
   const data = parse(createInput, input);
   assertCanEditPlanning(ctx, data.leadGroupId);
   assertDatesOrdered(data.targetStart, data.targetEnd);
-  return ctx.db.transaction(async (tx) => {
-    const org = await requireOrganization(tx);
+  return withOrg(ctx, async (tx) => {
+    const org = await requireOrganization(tx, ctx.organizationId);
     await checkRef(
       tx,
       schema.productGroup,
@@ -159,7 +173,7 @@ export async function createInitiative(ctx: PlanningContext, input: unknown): Pr
       "leadGroupId",
       "product group",
     );
-    await checkOwner(tx, data.ownerId);
+    await checkOwner(tx, org.id, data.ownerId);
     const goalIds = data.goalIds ?? [];
     await checkGoalIds(tx, org.id, goalIds, "goalIds");
     const key = await issueInitiativeKey(tx, org.id);
@@ -177,7 +191,7 @@ export async function createInitiative(ctx: PlanningContext, input: unknown): Pr
       })
       .returning();
     if (!row) throw new Error("initiative insert returned nothing");
-    await setGoals(tx, row.id, goalIds);
+    await setGoals(tx, org.id, row.id, goalIds);
     await audit(tx, ctx, {
       organizationId: org.id,
       action: "create",
@@ -199,8 +213,8 @@ export async function createInitiative(ctx: PlanningContext, input: unknown): Pr
 
 export async function updateInitiative(ctx: PlanningContext, input: unknown): Promise<Initiative> {
   const data = parse(updateInput, input);
-  return ctx.db.transaction(async (tx) => {
-    const org = await requireOrganization(tx);
+  return withOrg(ctx, async (tx) => {
+    const org = await requireOrganization(tx, ctx.organizationId);
     const [current] = await tx
       .select()
       .from(t)
@@ -225,9 +239,12 @@ export async function updateInitiative(ctx: PlanningContext, input: unknown): Pr
         unchanged: data.leadGroupId === current.leadGroupId,
       },
     );
-    if (data.ownerId !== current.ownerId) await checkOwner(tx, data.ownerId);
+    if (data.ownerId !== current.ownerId) await checkOwner(tx, org.id, data.ownerId);
 
-    const currentGoalIds = await listInitiativeGoalIds(tx, current.id);
+    const currentGoalIds = await listInitiativeGoalIds(
+      { db: tx, organizationId: org.id },
+      current.id,
+    );
     if (data.goalIds) await checkGoalIds(tx, org.id, data.goalIds, "goalIds");
 
     const next = defined({
@@ -245,7 +262,7 @@ export async function updateInitiative(ctx: PlanningContext, input: unknown): Pr
     );
     if (!changes) return current;
 
-    if ("goalIds" in changes.after) await setGoals(tx, current.id, data.goalIds ?? []);
+    if ("goalIds" in changes.after) await setGoals(tx, org.id, current.id, data.goalIds ?? []);
     const [row] = await tx
       .update(t)
       .set({ ...next, version: current.version + 1 })

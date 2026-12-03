@@ -1,4 +1,4 @@
-import { type Db, schema } from "@shipped/db";
+import { asSystem, type Db, schema } from "@shipped/db";
 import { eq } from "@shipped/db/orm";
 import { createTestDatabase } from "@shipped/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -8,11 +8,14 @@ import {
   createFeature,
   createGoal,
   createInitiative,
+  createOrganization,
   createProductGroup,
   createRelease,
   findFeatureKeys,
+  findMembershipBySlug,
   getFeatureByKey,
   getHistory,
+  getOrganization,
   isOnboarded,
   labelsFor,
   listDependencies,
@@ -21,9 +24,7 @@ import {
   type PlanningContext,
   PlanningError,
   removeDependency,
-  requireOrganization,
   settingsOf,
-  setupOrganization,
   updateFeature,
   updateGoal,
   updateInitiative,
@@ -60,15 +61,18 @@ async function fails(p: Promise<unknown>, code: PlanningError["code"], field?: s
 
 beforeAll(async () => {
   ({ db, drop } = await createTestDatabase());
+  // organizationId is filled in once the organization exists (first test).
   admin = {
     db,
+    organizationId: "",
     client: "web",
     actor: { userId: await addUser("Ada", "admin"), name: "Ada", role: "admin" },
   };
   member = {
     db,
+    organizationId: "",
     client: "mcp",
-    actor: { userId: await addUser("Ben", "user"), name: "Ben", role: "user" },
+    actor: { userId: await addUser("Ben", "user"), name: "Ben", role: "member" },
   };
 });
 
@@ -77,25 +81,48 @@ afterAll(async () => {
 });
 
 describe("organization", () => {
-  it("reports an instance that is not set up", async () => {
-    await fails(requireOrganization(db), "not_set_up");
-  });
-
-  it("is set up by an admin only, once, with a valid prefix", async () => {
-    await fails(setupOrganization(member, { name: "Acme", featureKeyPrefix: "ACM" }), "forbidden");
+  it("is created with a valid prefix and slug, making its creator an admin", async () => {
+    const actor = { db, client: "web" as const, actor: admin.actor };
     await fails(
-      setupOrganization(admin, { name: "Acme", featureKeyPrefix: "1X" }),
+      createOrganization(actor, { name: "Acme", featureKeyPrefix: "1X" }),
       "invalid",
       "featureKeyPrefix",
     );
-    const org = await setupOrganization(admin, { name: "Acme Corp", featureKeyPrefix: "acm" });
+    await fails(
+      createOrganization(actor, { name: "Acme", slug: "sign-in", featureKeyPrefix: "ACM" }),
+      "invalid",
+      "slug",
+    );
+    const org = await createOrganization(actor, { name: "Acme Corp", featureKeyPrefix: "acm" });
     expect(org.featureKeyPrefix).toBe("ACM");
     expect(org.slug).toBe("acme-corp");
-    await fails(setupOrganization(admin, { name: "Other", featureKeyPrefix: "OTH" }), "conflict");
+    admin.organizationId = org.id;
+    member.organizationId = org.id;
+    await asSystem(db, (tx) =>
+      tx
+        .insert(schema.member)
+        .values({ organizationId: org.id, userId: member.actor.userId, role: "member" }),
+    );
+    expect(await findMembershipBySlug(db, "acme-corp", admin.actor.userId)).toMatchObject({
+      role: "admin",
+    });
+    // A second organization with the same name gets the next free slug.
+    const again = await createOrganization(actor, { name: "Acme Corp", featureKeyPrefix: "ACM" });
+    expect(again.slug).toBe("acme-corp-2");
+    await fails(
+      createOrganization(actor, { name: "X", slug: "acme-corp", featureKeyPrefix: "XX" }),
+      "invalid",
+      "slug",
+    );
+  });
+
+  it("only admins change organization settings", async () => {
+    const org = await getOrganization(admin);
+    await fails(updateOrganization(member, { version: org.version, name: "Nope" }), "forbidden");
   });
 
   it("lets the prefix change only before any key is issued", async () => {
-    const org = await requireOrganization(db);
+    const org = await getOrganization(admin);
     const changed = await updateOrganization(admin, {
       version: org.version,
       featureKeyPrefix: "SHP",
@@ -105,7 +132,7 @@ describe("organization", () => {
   });
 
   it("lets an admin rename goals, both forms or neither", async () => {
-    let org = await requireOrganization(db);
+    let org = await getOrganization(admin);
     expect(labelsFor(org)).toEqual({ goal: "Goal", goals: "Goals" });
     await fails(
       updateOrganization(admin, { version: org.version, goalLabel: "Objective" }),
@@ -139,11 +166,11 @@ describe("organization", () => {
   });
 
   it("records the end of the first-run steps once, admin only", async () => {
-    expect(isOnboarded(await requireOrganization(db))).toBe(false);
+    expect(isOnboarded(await getOrganization(admin))).toBe(false);
     await fails(completeOnboarding(member), "forbidden");
     await completeOnboarding(admin);
     await completeOnboarding(admin);
-    const org = await requireOrganization(db);
+    const org = await getOrganization(admin);
     expect(isOnboarded(org)).toBe(true);
     expect(org.name).toBe("Acme");
   });
@@ -182,7 +209,7 @@ describe("features", () => {
   });
 
   it("fixes the prefix once keys exist", async () => {
-    const org = await requireOrganization(db);
+    const org = await getOrganization(admin);
     await fails(
       updateOrganization(admin, { version: org.version, featureKeyPrefix: "NEW" }),
       "invalid",
@@ -244,7 +271,7 @@ describe("features", () => {
   });
 
   it("refuse a stale edit and record each change with who made it", async () => {
-    const f = await getFeatureByKey(db, "shp-1");
+    const f = await getFeatureByKey(admin, "shp-1");
     if (!f) throw new Error("missing");
     const updated = await updateFeature(admin, {
       id: f.id,
@@ -261,12 +288,12 @@ describe("features", () => {
       archived: true,
     });
     expect(archived.archivedAt).toBeInstanceOf(Date);
-    expect((await listFeatures(db)).some((x) => x.id === f.id)).toBe(false);
-    expect((await listFeatures(db, { includeArchived: true })).some((x) => x.id === f.id)).toBe(
+    expect((await listFeatures(admin)).some((x) => x.id === f.id)).toBe(false);
+    expect((await listFeatures(admin, { includeArchived: true })).some((x) => x.id === f.id)).toBe(
       true,
     );
 
-    const history = await getHistory(db, "feature", f.id);
+    const history = await getHistory(admin, "feature", f.id);
     expect(history.map((h) => h.action)).toEqual(["archive", "update", "create"]);
     expect(history[1]).toMatchObject({
       actorName: "Ada",
@@ -278,20 +305,22 @@ describe("features", () => {
   });
 
   it("make no history entry when nothing changed", async () => {
-    const f = await getFeatureByKey(db, "SHP-2");
+    const f = await getFeatureByKey(admin, "SHP-2");
     if (!f) throw new Error("missing");
     const same = await updateFeature(member, { id: f.id, version: f.version, title: f.title });
     expect(same.version).toBe(f.version);
-    expect(await getHistory(db, "feature", f.id)).toHaveLength(1);
+    expect(await getHistory(admin, "feature", f.id)).toHaveLength(1);
   });
 
   it("are found by alias", async () => {
-    const f = await getFeatureByKey(db, "SHP-3");
+    const f = await getFeatureByKey(admin, "SHP-3");
     if (!f) throw new Error("missing");
-    await db
-      .insert(schema.featureKeyAlias)
-      .values({ organizationId: f.organizationId, alias: "APP-123", featureId: f.id });
-    expect((await getFeatureByKey(db, "app-123"))?.id).toBe(f.id);
+    await asSystem(db, (tx) =>
+      tx
+        .insert(schema.featureKeyAlias)
+        .values({ organizationId: f.organizationId, alias: "APP-123", featureId: f.id }),
+    );
+    expect((await getFeatureByKey(admin, "app-123"))?.id).toBe(f.id);
   });
 
   it("keep a release in its group while it has features", async () => {
@@ -305,7 +334,9 @@ describe("features", () => {
   });
 
   it("block archiving their product group", async () => {
-    const g = await db.select().from(schema.productGroup).where(eq(schema.productGroup.id, mobile));
+    const g = await asSystem(db, (tx) =>
+      tx.select().from(schema.productGroup).where(eq(schema.productGroup.id, mobile)),
+    );
     await fails(
       updateProductGroup(admin, { id: mobile, version: g[0]?.version, archived: true }),
       "invalid",
@@ -337,7 +368,7 @@ describe("initiatives and goals", () => {
       goalIds: [company.id, groupGoal.id],
     });
     expect(ini.key).toBe("SHP-I1");
-    expect((await listInitiativeGoalIds(db, ini.id)).sort()).toEqual(
+    expect((await listInitiativeGoalIds(admin, ini.id)).sort()).toEqual(
       [company.id, groupGoal.id].sort(),
     );
 
@@ -351,8 +382,8 @@ describe("initiatives and goals", () => {
       version: ini.version,
       goalIds: [company.id],
     });
-    expect(await listInitiativeGoalIds(db, ini.id)).toEqual([company.id]);
-    const [last] = await getHistory(db, "initiative", ini.id);
+    expect(await listInitiativeGoalIds(admin, ini.id)).toEqual([company.id]);
+    const [last] = await getHistory(admin, "initiative", ini.id);
     expect(last?.after).toEqual({ goalIds: [company.id] });
     expect(changed.version).toBe(ini.version + 1);
   });
@@ -422,7 +453,7 @@ describe("dependencies", () => {
       "otherKey",
     );
 
-    const fromB = await listDependencies(db, b.id);
+    const fromB = await listDependencies(admin, b.id);
     expect(fromB.map((d) => `${d.direction}:${d.other.key}`).sort()).toEqual([
       `blocked_by:${a.key}`,
       `blocks:${c.key}`,
@@ -430,10 +461,10 @@ describe("dependencies", () => {
 
     const ab = fromB.find((d) => d.direction === "blocked_by");
     await removeDependency(member, { featureId: b.id, dependencyId: ab?.id });
-    expect(await listDependencies(db, b.id)).toHaveLength(1);
+    expect(await listDependencies(admin, b.id)).toHaveLength(1);
     // With a -> b gone, c may now block a.
     await addDependency(member, { featureId: c.id, direction: "blocks", otherKey: a.key });
-    expect((await getHistory(db, "feature", b.id)).map((h) => h.action)).toEqual([
+    expect((await getHistory(admin, "feature", b.id)).map((h) => h.action)).toEqual([
       "unlink",
       "link",
       "create",

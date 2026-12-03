@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { recordDelivery } from "./intake";
 
 let db: Db;
+let sys: Db;
 let drop: () => Promise<void>;
 let organizationId: string;
 let n = 0;
@@ -13,11 +14,11 @@ const deliver = (eventType: string, payload: unknown, deliveryId = `d-${++n}`) =
   recordDelivery(db, { organizationId, deliveryId, eventType, headers: {}, payload });
 
 const scopesOf = (sourceId: string) =>
-  db.select().from(schema.sourceScope).where(eq(schema.sourceScope.sourceId, sourceId));
+  sys.select().from(schema.sourceScope).where(eq(schema.sourceScope.sourceId, sourceId));
 
 beforeAll(async () => {
-  ({ db, drop } = await createTestDatabase());
-  const [org] = await db
+  ({ db, sys, drop } = await createTestDatabase());
+  const [org] = await sys
     .insert(schema.organization)
     .values({ name: "Acme", slug: "acme", featureKeyPrefix: "ACM" })
     .returning();
@@ -38,13 +39,13 @@ describe("recordDelivery", () => {
     });
     expect(r.stored).toBe(true);
     if (!r.stored) return;
-    const [source] = await db.select().from(schema.source).where(eq(schema.source.id, r.sourceId));
+    const [source] = await sys.select().from(schema.source).where(eq(schema.source.id, r.sourceId));
     expect(source).toMatchObject({ kind: "github", name: "ShippedNow", status: "active" });
     expect(source?.config).toMatchObject({ installationId: 501, accountType: "Organization" });
     const scopes = await scopesOf(r.sourceId);
     expect(scopes).toHaveLength(1);
     expect(scopes[0]).toMatchObject({ kind: "repo", externalId: "9001", hookStatus: "healthy" });
-    const repos = await db.select().from(schema.repo);
+    const repos = await sys.select().from(schema.repo);
     expect(repos[0]).toMatchObject({
       name: "ShippedNow/shipped",
       url: "https://github.com/ShippedNow/shipped",
@@ -61,7 +62,7 @@ describe("recordDelivery", () => {
     const again = await deliver("pull_request", payload, "same");
     expect(first).toMatchObject({ stored: true, duplicate: false });
     expect(again).toMatchObject({ stored: true, duplicate: true });
-    const rows = await db
+    const rows = await sys
       .select()
       .from(schema.rawDelivery)
       .where(eq(schema.rawDelivery.deliveryId, "same"));
@@ -81,7 +82,7 @@ describe("recordDelivery", () => {
       "9001": "disabled",
       "9002": "healthy",
     });
-    expect(await db.select().from(schema.source)).toHaveLength(1);
+    expect(await sys.select().from(schema.source)).toHaveLength(1);
   });
 
   it("follows a rename by repository ID", async () => {
@@ -90,7 +91,7 @@ describe("recordDelivery", () => {
       installation: { id: 501 },
       repository: { id: 9002, full_name: "ShippedNow/www", default_branch: "trunk" },
     });
-    const [repo] = await db.select().from(schema.repo).where(eq(schema.repo.externalId, "9002"));
+    const [repo] = await sys.select().from(schema.repo).where(eq(schema.repo.externalId, "9002"));
     expect(repo).toMatchObject({ name: "ShippedNow/www", mainlineBranch: "trunk" });
   });
 
@@ -100,7 +101,7 @@ describe("recordDelivery", () => {
       installation: { id: 501, account: { login: "ShippedNow" } },
     });
     if (!r.stored) throw new Error("not stored");
-    const [source] = await db.select().from(schema.source).where(eq(schema.source.id, r.sourceId));
+    const [source] = await sys.select().from(schema.source).where(eq(schema.source.id, r.sourceId));
     expect(source?.status).toBe("paused");
   });
 
@@ -110,7 +111,7 @@ describe("recordDelivery", () => {
       repository: { id: 1, full_name: "x/y" },
     });
     expect(r.stored).toBe(true);
-    expect(await db.select().from(schema.source)).toHaveLength(2);
+    expect(await sys.select().from(schema.source)).toHaveLength(2);
   });
 
   it("skips a delivery with no installation", async () => {

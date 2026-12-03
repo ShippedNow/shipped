@@ -1,6 +1,6 @@
 import { recordDelivery, verifySignature } from "@shipped/github";
 import { getDb } from "@/lib/db";
-import { findGithubApp, webhookSecret } from "@/lib/github-app";
+import { findGithubAppByAppId, webhookSecret } from "@/lib/github-app";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +19,11 @@ const KEPT_HEADERS = [
 ];
 
 export async function POST(request: Request) {
-  const app = await findGithubApp();
-  if (!app) return Response.json({ error: "No GitHub App is set up here." }, { status: 404 });
+  // Several organizations may each have their own app, all posting here. GitHub names the app in
+  // this header; its webhook secret then proves the delivery really came from GitHub for it.
+  const appId = request.headers.get("x-github-hook-installation-target-id") ?? "";
+  const app = await findGithubAppByAppId(appId);
+  if (!app) return Response.json({ error: "No GitHub App here matches." }, { status: 404 });
 
   // The exact bytes received: the signature covers them, not a re-serialised copy.
   const body = new Uint8Array(await request.arrayBuffer());

@@ -2,6 +2,7 @@
 
 import { createContext, useActionState, useContext, useId } from "react";
 import type { FormState } from "@/lib/planning";
+import { OrgField } from "./org-context";
 
 // Forms for planning data. ActionForm owns the server action's state; the fields read it to show
 // their own problem and to keep what was typed when a save is refused.
@@ -33,6 +34,7 @@ export function ActionForm({
         action={run}
         key={resetOnSuccess && state.ok ? JSON.stringify(state) : undefined}
       >
+        <OrgField />
         {children}
         {state.error && (
           <p className="keel-alert" role="alert">
@@ -73,6 +75,7 @@ export function ButtonForm({
   const [state, run, pending] = useActionState<FormState, FormData>(action, {});
   return (
     <form action={run} className="keel-stack">
+      <OrgField />
       {Object.entries(hidden).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}

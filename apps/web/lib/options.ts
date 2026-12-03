@@ -4,39 +4,49 @@ import {
   listPeople,
   listProductGroups,
   listReleases,
+  type OrgScope,
 } from "@shipped/planning";
 import type { Option } from "@/components/forms";
-import { getDb } from "./db";
 
 // Choices for planning forms. Only active items are offered; a field already pointing at an
 // archived item keeps it (passed in as `keep`) so saving the form does not silently clear it.
+// Every list is the scope's organization only.
 
 function withKept(options: Option[], keep?: { value: string | null | undefined; label: string }) {
   if (!keep?.value || options.some((o) => o.value === keep.value)) return options;
   return [...options, { value: keep.value, label: `${keep.label} (archived)` }];
 }
 
-export async function groupOptions(keep?: { value: string | null | undefined; label: string }) {
-  const groups = await listProductGroups(getDb());
+export async function groupOptions(
+  scope: OrgScope,
+  keep?: { value: string | null | undefined; label: string },
+) {
+  const groups = await listProductGroups(scope);
   return withKept(
     groups.map((g) => ({ value: g.id, label: `${g.key} · ${g.name}` })),
     keep,
   );
 }
 
-export async function initiativeOptions(keep?: {
-  value: string | null | undefined;
-  label: string;
-}) {
-  const rows = await listInitiatives(getDb());
+export async function initiativeOptions(
+  scope: OrgScope,
+  keep?: {
+    value: string | null | undefined;
+    label: string;
+  },
+) {
+  const rows = await listInitiatives(scope);
   return withKept(
     rows.map((i) => ({ value: i.id, label: `${i.key} · ${i.title}` })),
     keep,
   );
 }
 
-export async function releaseOptions(keep?: { value: string | null | undefined; label: string }) {
-  const rows = await listReleases(getDb());
+export async function releaseOptions(
+  scope: OrgScope,
+  keep?: { value: string | null | undefined; label: string },
+) {
+  const rows = await listReleases(scope);
   return withKept(
     rows.map((r) => ({ value: r.id, label: `${r.productGroupKey} · ${r.name}` })),
     keep,
@@ -44,8 +54,11 @@ export async function releaseOptions(keep?: { value: string | null | undefined; 
 }
 
 /** Active goals, plus any archived ones listed in `keep` (already linked, so not dropped on save). */
-export async function goalOptions(options: { exclude?: string; keep?: (string | null)[] } = {}) {
-  const rows = await listGoals(getDb(), { includeArchived: true });
+export async function goalOptions(
+  scope: OrgScope,
+  options: { exclude?: string; keep?: (string | null)[] } = {},
+) {
+  const rows = await listGoals(scope, { includeArchived: true });
   return rows
     .filter((g) => g.id !== options.exclude && (!g.archivedAt || options.keep?.includes(g.id)))
     .map((g) => ({
@@ -54,8 +67,8 @@ export async function goalOptions(options: { exclude?: string; keep?: (string | 
     }));
 }
 
-export async function peopleOptions() {
-  const people = await listPeople(getDb());
+export async function peopleOptions(scope: OrgScope) {
+  const people = await listPeople(scope);
   return people.map((p) => ({ value: p.id, label: p.name }));
 }
 

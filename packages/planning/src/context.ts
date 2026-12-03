@@ -1,22 +1,24 @@
-import type { Db } from "@shipped/db";
+import type { Db, OrgScope } from "@shipped/db";
 
 export type Client = "web" | "mcp" | "import" | "system";
 
 export type Actor = {
   userId: string;
   name: string;
-  /** Instance role from sign-in: "admin" or "user". Per-group roles come later (ADM-2). */
-  role: string | null | undefined;
+  /** The person's role in this organization (member.role). Per-group roles come later (ADM-2). */
+  role: "admin" | "member" | null | undefined;
 };
 
-/** Everything a planning write needs: where to write, who is writing and through what. */
-export type PlanningContext = {
-  db: Db;
-  actor: Actor;
-  client: Client;
-};
+/** Someone acting outside any one organization, such as creating a new one. */
+export type ActorContext = { db: Db; actor: Actor; client: Client };
 
-export type PlanningErrorCode = "invalid" | "not_found" | "conflict" | "forbidden" | "not_set_up";
+/**
+ * Everything a planning read or write needs: the organization, who is acting and through what.
+ * Build it only after checking that the actor is a member of the organization.
+ */
+export type PlanningContext = OrgScope & { actor: Actor; client: Client };
+
+export type PlanningErrorCode = "invalid" | "not_found" | "conflict" | "forbidden";
 
 /** An expected failure with a message fit to show people. Anything else is a bug. */
 export class PlanningError extends Error {
