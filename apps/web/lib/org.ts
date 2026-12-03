@@ -57,11 +57,15 @@ async function load(slug: string): Promise<OrgPage | null> {
 /** Cached per request, so a layout and its page share one lookup. */
 const loadCached = cache(load);
 
-/** For pages and layouts under /[org]. Not a member, or no such organization: 404. */
+/**
+ * For pages and layouts under /[org]. Not a member, or no such organization: 404. Suspended by
+ * a platform admin: a page saying so.
+ */
 export async function requireOrg(params: Promise<{ org: string }> | { org: string }) {
   const { org: slug } = await params;
   const page = await loadCached(decodeURIComponent(slug));
   if (!page) notFound();
+  if (page.org.suspendedAt) redirect(`/orgs/suspended?org=${encodeURIComponent(page.org.slug)}`);
   return page;
 }
 
@@ -80,5 +84,6 @@ export async function orgFromForm(form: FormData): Promise<OrgPage> {
   const slug = String(form.get("_org") ?? "");
   const page = slug ? await loadCached(slug) : null;
   if (!page) throw new Error("This form is not inside an organization you belong to.");
+  if (page.org.suspendedAt) throw new Error("This organization is suspended.");
   return page;
 }

@@ -21,7 +21,7 @@ export const auditLog = pgTable(
     id: id(),
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     // Kept when the person is removed: the name is copied into actor_name.
     actorId: uuid().references(() => user.id, { onDelete: "set null" }),
     actorName: text(),
@@ -51,7 +51,7 @@ export const githubApp = pgTable("github_app", {
   organizationId: uuid()
     .notNull()
     .unique()
-    .references(() => organization.id),
+    .references(() => organization.id, { onDelete: "cascade" }),
   appId: text().notNull(),
   slug: text().notNull(),
   name: text().notNull(),
@@ -65,3 +65,43 @@ export const githubApp = pgTable("github_app", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+export const EMAIL_DOMAIN_RULES = ["block", "allow"] as const;
+
+/**
+ * Platform admins' changes to the built-in list of free and disposable email domains: "block"
+ * refuses sign-up from a domain the list misses, "allow" lets in one the list wrongly includes.
+ * Not tenant data, so there is no organization_id and no row-level security.
+ */
+export const emailDomainRule = pgTable("email_domain_rule", {
+  domain: text().primaryKey(),
+  kind: text({ enum: EMAIL_DOMAIN_RULES }).notNull(),
+  note: text(),
+  createdById: uuid().references(() => user.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+});
+
+/**
+ * What platform admins did across the service: suspensions, bans, deletions, impersonation.
+ * Kept apart from audit_log, which belongs to one organization and is deleted with it.
+ * Append-only.
+ */
+export const platformAudit = pgTable(
+  "platform_audit",
+  {
+    id: id(),
+    actorId: uuid().references(() => user.id, { onDelete: "set null" }),
+    actorEmail: text().notNull(),
+    // suspend, reactivate, delete, ban, unban, revoke_sessions, impersonate,
+    // grant_admin, revoke_admin, domain_rule
+    action: text().notNull(),
+    // organization, user, email_domain
+    subjectType: text().notNull(),
+    subjectId: text().notNull(),
+    // A readable name for the subject, kept after it is deleted.
+    subjectLabel: text(),
+    detail: jsonb().$type<Record<string, unknown>>(),
+    at: createdAt(),
+  },
+  (t) => [index("platform_audit_at_idx").on(t.at)],
+);

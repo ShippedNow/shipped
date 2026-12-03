@@ -1,8 +1,6 @@
+import { listUsersForPlatform } from "@shipped/planning";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { getAuth } from "@/lib/auth";
-import { requireOrgAdmin } from "@/lib/org";
+import { getDb } from "@/lib/db";
 import { getInstanceStatus } from "@/lib/status";
 import { SetPasswordForm } from "./forms";
 
@@ -17,19 +15,13 @@ function ago(date: Date): string {
   return `${Math.round(minutes / 60)} hours ago`;
 }
 
-type Params = Promise<{ org: string }>;
-
-/** The deployment itself, for platform admins (user.role "admin"), not organization admins. */
-export default async function InstancePage({ params }: { params: Params }) {
-  const { session, href } = await requireOrgAdmin(params);
-  if (session.user.role !== "admin") redirect(href("/admin"));
-  const [status, { users }] = await Promise.all([
+/** The deployment itself: database, workers, release. The layout checks for a platform admin. */
+export default async function InstancePage() {
+  const [status, users] = await Promise.all([
     getInstanceStatus(),
-    getAuth().api.listUsers({
-      headers: await headers(),
-      query: { sortBy: "email", sortDirection: "asc", limit: 1000 },
-    }),
+    listUsersForPlatform(getDb(), { limit: 2000 }),
   ]);
+  users.sort((a, b) => a.email.localeCompare(b.email));
   const live = status.workers.filter((w) => w.live);
   const dbOk = status.database.ok;
 
@@ -42,7 +34,7 @@ export default async function InstancePage({ params }: { params: Params }) {
   return (
     <>
       <div className="keel-stack">
-        <span className="keel-eyebrow">Platform admin</span>
+        <span className="keel-eyebrow">Master admin</span>
         <h1 className="app-title">Instance</h1>
         <p className="app-status">{sentence}</p>
       </div>
@@ -101,8 +93,8 @@ export default async function InstancePage({ params }: { params: Params }) {
       <section className="keel-panel" style={{ maxWidth: 480 }}>
         <h2 className="keel-panel__title">Set a password by hand</h2>
         <p>
-          For someone who forgot theirs; there is no email reset yet. It applies to their login in
-          every organization, and signs them out everywhere.
+          For someone who can't use the emailed reset link. It applies to their login in every
+          organization, and signs them out everywhere.
         </p>
         <SetPasswordForm users={users.map((u) => ({ id: u.id, label: u.email }))} />
       </section>

@@ -1,4 +1,5 @@
 import {
+  domainJoinOpen,
   isOnboarded,
   keysIssued,
   LABEL_MAX,
@@ -11,7 +12,7 @@ import Link from "next/link";
 import { ActionForm, TextField } from "@/components/forms";
 import { appUrl } from "@/lib/auth";
 import { requireOrgAdmin } from "@/lib/org";
-import { updateOrganizationAction } from "./actions";
+import { setDomainJoinAction, updateOrganizationAction } from "./actions";
 
 export const metadata: Metadata = { title: "Organization" };
 
@@ -45,61 +46,81 @@ export default async function OrganizationPage({ params }: { params: Params }) {
           </Link>
         </p>
       </div>
-      <section className="keel-panel">
-        <h2 className="keel-panel__title">Settings</h2>
-        <ActionForm action={updateOrganizationAction} submit="Save" pending="Saving">
-          <input type="hidden" name="version" value={org.version} />
-          <TextField
-            name="name"
-            label="Name"
-            defaultValue={org.name}
-            maxLength={NAME_MAX}
-            required
-          />
-          {locked ? (
-            <div className="keel-field">
-              <span className="keel-field__label">Feature key prefix</span>
-              <span className="keel-key">{org.featureKeyPrefix}</span>
-              <span className="keel-field__hint">Fixed: keys have been issued with it.</span>
-            </div>
-          ) : (
+      <div className="keel-stack">
+        <section className="keel-panel">
+          <h2 className="keel-panel__title">Settings</h2>
+          <ActionForm action={updateOrganizationAction} submit="Save" pending="Saving">
+            <input type="hidden" name="version" value={org.version} />
             <TextField
-              name="featureKeyPrefix"
-              label="Feature key prefix"
-              defaultValue={org.featureKeyPrefix}
-              hint="Can change until the first key is issued."
-              maxLength={6}
-              mono
+              name="name"
+              label="Name"
+              defaultValue={org.name}
+              maxLength={NAME_MAX}
               required
             />
-          )}
-          <fieldset className="keel-field" style={{ border: 0, padding: 0, margin: 0 }}>
-            <legend className="keel-field__label" style={{ marginBottom: 4 }}>
-              What you call goals
-            </legend>
-            <div className="app-form-row">
+            {locked ? (
+              <div className="keel-field">
+                <span className="keel-field__label">Feature key prefix</span>
+                <span className="keel-key">{org.featureKeyPrefix}</span>
+                <span className="keel-field__hint">Fixed: keys have been issued with it.</span>
+              </div>
+            ) : (
               <TextField
-                name="goalLabel"
-                label="One"
-                placeholder="Goal"
-                defaultValue={custom?.singular}
-                maxLength={LABEL_MAX}
+                name="featureKeyPrefix"
+                label="Feature key prefix"
+                defaultValue={org.featureKeyPrefix}
+                hint="Can change until the first key is issued."
+                maxLength={6}
+                mono
+                required
               />
-              <TextField
-                name="goalLabelPlural"
-                label="Many"
-                placeholder="Goals"
-                defaultValue={custom?.plural}
-                maxLength={LABEL_MAX}
-              />
-            </div>
-            <span className="keel-field__hint">
-              Shown in navigation and forms, currently “{labels.goals}”. Leave both empty for the
-              default.
-            </span>
-          </fieldset>
-        </ActionForm>
-      </section>
+            )}
+            <fieldset className="keel-field" style={{ border: 0, padding: 0, margin: 0 }}>
+              <legend className="keel-field__label" style={{ marginBottom: 4 }}>
+                What you call goals
+              </legend>
+              <div className="app-form-row">
+                <TextField
+                  name="goalLabel"
+                  label="One"
+                  placeholder="Goal"
+                  defaultValue={custom?.singular}
+                  maxLength={LABEL_MAX}
+                />
+                <TextField
+                  name="goalLabelPlural"
+                  label="Many"
+                  placeholder="Goals"
+                  defaultValue={custom?.plural}
+                  maxLength={LABEL_MAX}
+                />
+              </div>
+              <span className="keel-field__hint">
+                Shown in navigation and forms, currently “{labels.goals}”. Leave both empty for the
+                default.
+              </span>
+            </fieldset>
+          </ActionForm>
+        </section>
+        {org.domain && (
+          <section className="keel-panel">
+            <h2 className="keel-panel__title">Who can join</h2>
+            <p className="keel-meta">
+              {org.name} owns <strong>{org.domain}</strong> on Shipped.{" "}
+              {domainJoinOpen(org)
+                ? `Anyone who signs up with an @${org.domain} address and confirms it joins as a member.`
+                : `People with an @${org.domain} address need an invitation to join.`}{" "}
+              Someone you remove can only come back by invitation.
+            </p>
+            <ActionForm action={setDomainJoinAction} submit="Save" pending="Saving" quiet>
+              <label className="keel-choice">
+                <input type="checkbox" name="open" defaultChecked={domainJoinOpen(org)} />
+                Let colleagues with an @{org.domain} address join on their own
+              </label>
+            </ActionForm>
+          </section>
+        )}
+      </div>
     </div>
   );
 }

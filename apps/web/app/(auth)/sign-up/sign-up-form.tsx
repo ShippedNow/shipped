@@ -58,7 +58,15 @@ export function SignUpForm() {
       </label>
       <label className="keel-field">
         <span className="keel-field__label">Work email</span>
-        <input className="keel-input" name="email" type="email" autoComplete="username" required />
+        <input
+          className="keel-input"
+          name="email"
+          type="email"
+          autoComplete="username"
+          placeholder="you@company.com"
+          required
+        />
+        <span className="keel-meta">Personal addresses like Gmail or Outlook can't be used.</span>
       </label>
       <label className="keel-field">
         <span className="keel-field__label">Password</span>

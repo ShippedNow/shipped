@@ -5,6 +5,8 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/lib/auth";
 import { getDb } from "@/lib/db";
+import { mode } from "@/lib/mode";
+import { platformHref } from "@/lib/platform";
 import { setupCodeMatches } from "@/lib/setup-code";
 
 export type SetupState = { error?: string; values?: { name: string; email: string } };
@@ -22,7 +24,13 @@ export async function setupAction(_prev: SetupState, form: FormData): Promise<Se
   const problem = passwordProblem(password);
   if (problem) return { error: problem, values };
 
-  const result = await createFirstAdmin(getAuth(), getDb(), { name, email, password });
+  const hosted = mode() === "hosted";
+  const result = await createFirstAdmin(
+    getAuth(),
+    getDb(),
+    { name, email, password },
+    { until: hosted ? "any-admin" : "any-user" },
+  );
   if (!result.ok) {
     if (result.reason === "already_set_up") redirect("/sign-in");
     return { error: result.message, values };
@@ -34,5 +42,5 @@ export async function setupAction(_prev: SetupState, form: FormData): Promise<Se
   } catch {
     redirect("/sign-in?created=1");
   }
-  redirect("/");
+  redirect(hosted ? platformHref("/") : "/");
 }

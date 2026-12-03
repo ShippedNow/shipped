@@ -12,13 +12,23 @@ export { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem } from "./rul
 // The admin plugin's routes do not apply emailAndPassword's length limits (Better Auth 1.7.29),
 // so they are checked here for every caller, HTTP or server.
 const ADMIN_PASSWORD_PATHS = new Set(["/admin/create-user", "/admin/set-user-password"]);
-const enforceAdminPasswordRules = createAuthMiddleware(async (ctx) => {
-  if (!ADMIN_PASSWORD_PATHS.has(ctx.path)) return;
-  const body = ctx.body as { password?: unknown; newPassword?: unknown } | undefined;
-  const password = ctx.path === "/admin/create-user" ? body?.password : body?.newPassword;
-  const problem = passwordProblem(password);
-  if (problem) throw new APIError("BAD_REQUEST", { message: problem });
-});
+
+function beforeHook(signUpGuard: AuthConfig["signUpGuard"]) {
+  return createAuthMiddleware(async (ctx) => {
+    if (ADMIN_PASSWORD_PATHS.has(ctx.path)) {
+      const body = ctx.body as { password?: unknown; newPassword?: unknown } | undefined;
+      const password = ctx.path === "/admin/create-user" ? body?.password : body?.newPassword;
+      const problem = passwordProblem(password);
+      if (problem) throw new APIError("BAD_REQUEST", { message: problem });
+    }
+    // On the endpoint itself, not only the form, so calling the API directly gets the same answer.
+    if (ctx.path === "/sign-up/email" && signUpGuard) {
+      const email = (ctx.body as { email?: unknown } | undefined)?.email;
+      const problem = await signUpGuard(typeof email === "string" ? email : "");
+      if (problem) throw new APIError("BAD_REQUEST", { message: problem, code: "SIGN_UP_REFUSED" });
+    }
+  });
+}
 
 export type AuthConfig = {
   db: Db;
@@ -35,6 +45,11 @@ export type AuthConfig = {
    * email before they can sign in. Needs `email`.
    */
   signUp?: boolean;
+  /**
+   * Checked before every public sign-up. Returns why the address can't sign up (a personal
+   * address, or a company that only takes invitations), or null to allow it.
+   */
+  signUpGuard?: (email: string) => Promise<string | null>;
   /** Sends verification and password-reset emails. Without it, neither is offered. */
   email?: {
     sendVerification: (to: { email: string; name: string }, url: string) => Promise<void>;
@@ -43,8 +58,9 @@ export type AuthConfig = {
 };
 
 /**
- * Local email and password sign-in. Self sign-up is off: the first admin is created on the
- * setup page, and admins create everyone else. Entra SSO is added later as a second method.
+ * Local email and password sign-in. Self-hosted, sign-up is off: the first admin is created on
+ * the setup page and everyone else is invited. Hosted, anyone with a work email may sign up.
+ * Entra SSO is added later as a second method.
  */
 export function createAuth(config: AuthConfig) {
   if (config.signUp && !config.email) throw new Error("Public sign-up needs email delivery.");
@@ -106,7 +122,7 @@ export function createAuth(config: AuthConfig) {
         "/send-verification-email": { window: 60, max: 3 },
       },
     },
-    hooks: { before: enforceAdminPasswordRules },
+    hooks: { before: beforeHook(config.signUpGuard) },
     plugins: [
       admin({ defaultRole: "user", adminRoles: ["admin"] }),
       // Must stay last: it copies cookies set by every other plugin onto the Next response.
@@ -118,6 +134,25 @@ export function createAuth(config: AuthConfig) {
 export type Auth = ReturnType<typeof createAuth>;
 export type Session = Auth["$Infer"]["Session"];
 
+export {
+  type DomainRule,
+  emailDomain,
+  isBuiltInFreeDomain,
+  isWorkDomain,
+  listDomainRules,
+  normalizeDomain,
+  removeDomainRule,
+  setDomainRule,
+  WORK_EMAIL_MESSAGE,
+  workEmailProblem,
+} from "./email-domains";
+export {
+  IMPERSONATION_SECONDS,
+  type RedeemResult,
+  redeemImpersonation,
+  type StartResult,
+  startImpersonation,
+} from "./impersonation";
 export {
   type AcceptResult,
   acceptInvitation,
@@ -131,4 +166,9 @@ export {
   type OpenInvitation,
   revokeInvitation,
 } from "./invites";
-export { createFirstAdmin, type FirstAdminResult, hasAnyUser } from "./setup";
+export {
+  createFirstAdmin,
+  type FirstAdminResult,
+  hasAnyPlatformAdmin,
+  hasAnyUser,
+} from "./setup";

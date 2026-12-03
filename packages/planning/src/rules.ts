@@ -31,6 +31,7 @@ export const RESERVED_SLUGS = new Set([
   "mcp",
   "new",
   "orgs",
+  "platform",
   "robots-txt",
   "settings",
   "setup",

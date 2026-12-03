@@ -2,7 +2,8 @@
 
 import { MIN_PASSWORD_LENGTH } from "@shipped/auth/rules";
 import { useActionState } from "react";
-import { type FormState, setPasswordAction } from "./actions";
+import type { FormState } from "@/lib/planning";
+import { setPasswordAction } from "../actions";
 
 export function SetPasswordForm({ users }: { users: { id: string; label: string }[] }) {
   const [state, action, pending] = useActionState<FormState, FormData>(setPasswordAction, {});

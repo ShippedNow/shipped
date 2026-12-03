@@ -264,6 +264,12 @@ importers:
       better-auth:
         specifier: ^1.7.29
         version: 1.7.29(@opentelemetry/api@1.10.0)(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7)))(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7))(next@16.4.6(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)))
+      better-call:
+        specifier: 1.4.6
+        version: 1.4.6(zod@4.6.7)
+      free-email-domains:
+        specifier: ^1.16.22
+        version: 1.16.22
 
   packages/core: {}
 
@@ -1418,6 +1424,10 @@ packages:
       picomatch:
         optional: true
 
+  free-email-domains@1.16.22:
+    resolution: {integrity: sha512-4N4j3lKFm/em5TGtchpWHlppG+M2+L9/P8e6N+J7aGWxkTjTMXzYXt/ft8WRSw54ZZCnu7hBOm5oKYNm0kDkJg==}
+    engines: {node: '>= 18'}
+
   fsevents@2.3.3:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
@@ -2428,6 +2438,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
+
+  free-email-domains@1.16.22: {}
 
   fsevents@2.3.3:
     optional: true

@@ -93,7 +93,7 @@ export const invitation = pgTable(
   {
     organizationId: uuid()
       .notNull()
-      .references(() => organization.id),
+      .references(() => organization.id, { onDelete: "cascade" }),
     id: id(),
     email: text().notNull(),
     name: text(),
