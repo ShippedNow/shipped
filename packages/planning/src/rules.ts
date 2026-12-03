@@ -11,7 +11,40 @@ export const LABEL_MAX = 30;
 export const KEY_PREFIX_PATTERN = /^[A-Z][A-Z0-9]{1,5}$/;
 /** Product group key, like PLAT: a letter, then 1 to 9 letters or digits. */
 export const GROUP_KEY_PATTERN = /^[A-Z][A-Z0-9]{1,9}$/;
-export const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+/** Organization URL slug, as in app.shipped.now/acme. */
+export const SLUG_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])$/;
+
+/** Top-level paths the app uses, or may, which an organization slug must not shadow. */
+export const RESERVED_SLUGS = new Set([
+  "admin",
+  "api",
+  "app",
+  "assets",
+  "auth",
+  "billing",
+  "docs",
+  "favicon-ico",
+  "help",
+  "invite",
+  "login",
+  "logout",
+  "mcp",
+  "new",
+  "orgs",
+  "robots-txt",
+  "settings",
+  "setup",
+  "sign-in",
+  "sign-out",
+  "sign-up",
+  "signin",
+  "signup",
+  "static",
+  "status",
+  "support",
+  "www",
+  "next",
+]);
 
 export function formatFeatureKey(prefix: string, n: number): string {
   return `${prefix}-${n}`;

@@ -26,6 +26,9 @@ export const source = pgTable("source", {
 export const sourceScope = pgTable(
   "source_scope",
   {
+    organizationId: uuid()
+      .notNull()
+      .references(() => organization.id),
     id: id(),
     sourceId: uuid()
       .notNull()
@@ -47,6 +50,9 @@ export const sourceScope = pgTable(
 export const repo = pgTable(
   "repo",
   {
+    organizationId: uuid()
+      .notNull()
+      .references(() => organization.id),
     id: id(),
     sourceScopeId: uuid()
       .notNull()
@@ -63,6 +69,9 @@ export const repo = pgTable(
 
 /** What counts as production for part of a repo: a pipeline and stage, or an environment. */
 export const deployable = pgTable("deployable", {
+  organizationId: uuid()
+    .notNull()
+    .references(() => organization.id),
   id: id(),
   repoId: uuid()
     .notNull()
@@ -78,6 +87,9 @@ export const deployable = pgTable("deployable", {
 export const rawDelivery = pgTable(
   "raw_delivery",
   {
+    organizationId: uuid()
+      .notNull()
+      .references(() => organization.id),
     id: id(),
     sourceId: uuid()
       .notNull()
@@ -108,6 +120,9 @@ export const EVIDENCE_KINDS = [
 export const evidenceItem = pgTable(
   "evidence_item",
   {
+    organizationId: uuid()
+      .notNull()
+      .references(() => organization.id),
     id: id(),
     sourceId: uuid()
       .notNull()
@@ -140,6 +155,9 @@ export const evidenceItem = pgTable(
 export const evidenceTransition = pgTable(
   "evidence_transition",
   {
+    organizationId: uuid()
+      .notNull()
+      .references(() => organization.id),
     id: id(),
     evidenceItemId: uuid()
       .notNull()
@@ -157,6 +175,9 @@ export const EDGE_KINDS = ["implements", "child_of", "deploys", "contains", "rev
 export const evidenceEdge = pgTable(
   "evidence_edge",
   {
+    organizationId: uuid()
+      .notNull()
+      .references(() => organization.id),
     id: id(),
     fromItemId: uuid()
       .notNull()
@@ -176,6 +197,9 @@ export const evidenceEdge = pgTable(
 export const link = pgTable(
   "link",
   {
+    organizationId: uuid()
+      .notNull()
+      .references(() => organization.id),
     id: id(),
     featureId: uuid()
       .notNull()
@@ -198,6 +222,9 @@ export const link = pgTable(
 
 /** Marks work as "no feature": maintenance, fix, chore. */
 export const workClass = pgTable("work_class", {
+  organizationId: uuid()
+    .notNull()
+    .references(() => organization.id),
   evidenceItemId: uuid()
     .primaryKey()
     .references(() => evidenceItem.id, { onDelete: "cascade" }),

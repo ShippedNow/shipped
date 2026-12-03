@@ -7,8 +7,10 @@ import {
   audit,
   defined,
   type Executor,
+  type OrgScope,
   requireOrganization,
   type Tx,
+  withOrg,
 } from "./base";
 import {
   assertCanEditPlanning,
@@ -91,43 +93,49 @@ function selectFeatures(db: Executor) {
 }
 
 export async function listFeatures(
-  db: Executor,
+  scope: OrgScope,
   filter: FeatureFilter = {},
 ): Promise<FeatureRow[]> {
-  const org = await requireOrganization(db);
-  return selectFeatures(db)
-    .where(
-      and(
-        eq(t.organizationId, org.id),
-        filter.includeArchived ? undefined : isNull(t.archivedAt),
-        filter.productGroupId ? eq(t.productGroupId, filter.productGroupId) : undefined,
-        filter.initiativeId ? eq(t.initiativeId, filter.initiativeId) : undefined,
-        filter.releaseId ? eq(t.releaseId, filter.releaseId) : undefined,
-      ),
-    )
-    .orderBy(sql`${t.targetDate} asc nulls last`, asc(t.createdAt));
+  return withOrg(scope, async (db) => {
+    const org = { id: scope.organizationId };
+    return selectFeatures(db)
+      .where(
+        and(
+          eq(t.organizationId, org.id),
+          filter.includeArchived ? undefined : isNull(t.archivedAt),
+          filter.productGroupId ? eq(t.productGroupId, filter.productGroupId) : undefined,
+          filter.initiativeId ? eq(t.initiativeId, filter.initiativeId) : undefined,
+          filter.releaseId ? eq(t.releaseId, filter.releaseId) : undefined,
+        ),
+      )
+      .orderBy(sql`${t.targetDate} asc nulls last`, asc(t.createdAt));
+  });
 }
 
 /** Finds a feature by its key or by one of its aliases (an Aha reference, say). */
-export async function getFeatureByKey(db: Executor, key: string): Promise<FeatureRow | null> {
-  const org = await requireOrganization(db);
-  const k = key.trim().toUpperCase();
-  const [row] = await selectFeatures(db).where(
-    and(
-      eq(t.organizationId, org.id),
-      or(
-        eq(t.key, k),
-        sql`${t.id} in (select feature_id from feature_key_alias where organization_id = ${org.id} and upper(alias) = ${k})`,
+export async function getFeatureByKey(scope: OrgScope, key: string): Promise<FeatureRow | null> {
+  return withOrg(scope, async (db) => {
+    const org = { id: scope.organizationId };
+    const k = key.trim().toUpperCase();
+    const [row] = await selectFeatures(db).where(
+      and(
+        eq(t.organizationId, org.id),
+        or(
+          eq(t.key, k),
+          sql`${t.id} in (select feature_id from feature_key_alias where organization_id = ${org.id} and upper(alias) = ${k})`,
+        ),
       ),
-    ),
-  );
-  return row ?? null;
+    );
+    return row ?? null;
+  });
 }
 
-export async function getFeature(db: Executor, id: string): Promise<FeatureRow | null> {
-  const org = await requireOrganization(db);
-  const [row] = await selectFeatures(db).where(and(eq(t.id, id), eq(t.organizationId, org.id)));
-  return row ?? null;
+export async function getFeature(scope: OrgScope, id: string): Promise<FeatureRow | null> {
+  return withOrg(scope, async (db) => {
+    const org = { id: scope.organizationId };
+    const [row] = await selectFeatures(db).where(and(eq(t.id, id), eq(t.organizationId, org.id)));
+    return row ?? null;
+  });
 }
 
 /** Feature keys are issued from a counter on the organization row, inside the creating transaction. */
@@ -172,8 +180,8 @@ async function checkRelease(
 export async function createFeature(ctx: PlanningContext, input: unknown): Promise<Feature> {
   const data = parse(createInput, input);
   assertCanEditPlanning(ctx, data.productGroupId);
-  return ctx.db.transaction(async (tx) => {
-    const org = await requireOrganization(tx);
+  return withOrg(ctx, async (tx) => {
+    const org = await requireOrganization(tx, ctx.organizationId);
     await checkRef(
       tx,
       schema.productGroup,
@@ -184,7 +192,7 @@ export async function createFeature(ctx: PlanningContext, input: unknown): Promi
     );
     await checkRef(tx, schema.initiative, org.id, data.initiativeId, "initiativeId", "initiative");
     await checkRelease(tx, org.id, data.releaseId, data.productGroupId, false);
-    await checkOwner(tx, data.ownerId);
+    await checkOwner(tx, org.id, data.ownerId);
     const key = await issueFeatureKey(tx, org.id);
     const [row] = await tx
       .insert(t)
@@ -222,8 +230,8 @@ export async function createFeature(ctx: PlanningContext, input: unknown): Promi
 
 export async function updateFeature(ctx: PlanningContext, input: unknown): Promise<Feature> {
   const data = parse(updateInput, input);
-  return ctx.db.transaction(async (tx) => {
-    const org = await requireOrganization(tx);
+  return withOrg(ctx, async (tx) => {
+    const org = await requireOrganization(tx, ctx.organizationId);
     const [current] = await tx
       .select()
       .from(t)
@@ -243,7 +251,7 @@ export async function updateFeature(ctx: PlanningContext, input: unknown): Promi
     });
     const releaseId = data.releaseId === undefined ? current.releaseId : data.releaseId;
     await checkRelease(tx, org.id, releaseId, groupId, releaseId === current.releaseId);
-    if (data.ownerId !== current.ownerId) await checkOwner(tx, data.ownerId);
+    if (data.ownerId !== current.ownerId) await checkOwner(tx, org.id, data.ownerId);
 
     const next = defined({
       title: data.title,
@@ -288,42 +296,47 @@ export type DependencyRow = {
 const other = alias(schema.feature, "other_feature");
 
 /** Every dependency touching a feature, described from that feature's side. */
-export async function listDependencies(db: Executor, featureId: string): Promise<DependencyRow[]> {
-  const d = schema.dependency;
-  const outgoing = await db
-    .select({
-      id: d.id,
-      kind: d.kind,
-      note: d.note,
-      oid: other.id,
-      okey: other.key,
-      otitle: other.title,
-      oarch: other.archivedAt,
-    })
-    .from(d)
-    .innerJoin(other, eq(other.id, d.toFeatureId))
-    .where(eq(d.fromFeatureId, featureId));
-  const incoming = await db
-    .select({
-      id: d.id,
-      kind: d.kind,
-      note: d.note,
-      oid: other.id,
-      okey: other.key,
-      otitle: other.title,
-      oarch: other.archivedAt,
-    })
-    .from(d)
-    .innerJoin(other, eq(other.id, d.fromFeatureId))
-    .where(eq(d.toFeatureId, featureId));
-  const shape = (r: (typeof outgoing)[number], out: boolean): DependencyRow => ({
-    id: r.id,
-    kind: r.kind,
-    note: r.note,
-    direction: r.kind === "relates" ? "relates" : out ? "blocks" : "blocked_by",
-    other: { id: r.oid, key: r.okey, title: r.otitle, archived: r.oarch !== null },
+export async function listDependencies(
+  scope: OrgScope,
+  featureId: string,
+): Promise<DependencyRow[]> {
+  return withOrg(scope, async (db) => {
+    const d = schema.dependency;
+    const outgoing = await db
+      .select({
+        id: d.id,
+        kind: d.kind,
+        note: d.note,
+        oid: other.id,
+        okey: other.key,
+        otitle: other.title,
+        oarch: other.archivedAt,
+      })
+      .from(d)
+      .innerJoin(other, eq(other.id, d.toFeatureId))
+      .where(eq(d.fromFeatureId, featureId));
+    const incoming = await db
+      .select({
+        id: d.id,
+        kind: d.kind,
+        note: d.note,
+        oid: other.id,
+        okey: other.key,
+        otitle: other.title,
+        oarch: other.archivedAt,
+      })
+      .from(d)
+      .innerJoin(other, eq(other.id, d.fromFeatureId))
+      .where(eq(d.toFeatureId, featureId));
+    const shape = (r: (typeof outgoing)[number], out: boolean): DependencyRow => ({
+      id: r.id,
+      kind: r.kind,
+      note: r.note,
+      direction: r.kind === "relates" ? "relates" : out ? "blocks" : "blocked_by",
+      other: { id: r.oid, key: r.okey, title: r.otitle, archived: r.oarch !== null },
+    });
+    return [...outgoing.map((r) => shape(r, true)), ...incoming.map((r) => shape(r, false))];
   });
-  return [...outgoing.map((r) => shape(r, true)), ...incoming.map((r) => shape(r, false))];
 }
 
 const addDependencyInput = z.object({
@@ -337,14 +350,14 @@ const addDependencyInput = z.object({
 /** Adds a dependency (MCP set_dependency, add). Refuses self-links, repeats and blocking loops. */
 export async function addDependency(ctx: PlanningContext, input: unknown): Promise<DependencyRow> {
   const data = parse(addDependencyInput, input);
-  return ctx.db.transaction(async (tx) => {
-    const org = await requireOrganization(tx);
+  return withOrg(ctx, async (tx) => {
+    const org = await requireOrganization(tx, ctx.organizationId);
     const self = await checkRef(tx, t, org.id, data.featureId, "featureId", "feature", {
       unchanged: true,
     });
     if (!self) throw notFound("feature");
     assertCanEditPlanning(ctx, self.productGroupId);
-    const otherRow = await getFeatureByKey(tx, data.otherKey);
+    const otherRow = await getFeatureByKey({ db: tx, organizationId: org.id }, data.otherKey);
     if (!otherRow)
       throw invalid("otherKey", `No feature has the key ${data.otherKey.toUpperCase()}.`);
     if (otherRow.archivedAt) throw invalid("otherKey", `${otherRow.key} is archived.`);
@@ -394,7 +407,13 @@ export async function addDependency(ctx: PlanningContext, input: unknown): Promi
 
     const [row] = await tx
       .insert(d)
-      .values({ fromFeatureId: from, toFeatureId: to, kind, note: data.note ?? null })
+      .values({
+        organizationId: org.id,
+        fromFeatureId: from,
+        toFeatureId: to,
+        kind,
+        note: data.note ?? null,
+      })
       .returning();
     if (!row) throw new Error("dependency insert returned nothing");
     await audit(tx, ctx, {
@@ -424,14 +443,14 @@ const removeDependencyInput = z.object({ featureId: z.uuid(), dependencyId: z.uu
 /** Removes a dependency (MCP set_dependency, remove). Recorded against the feature it was removed from. */
 export async function removeDependency(ctx: PlanningContext, input: unknown): Promise<void> {
   const data = parse(removeDependencyInput, input);
-  await ctx.db.transaction(async (tx) => {
-    const org = await requireOrganization(tx);
+  await withOrg(ctx, async (tx) => {
+    const org = await requireOrganization(tx, ctx.organizationId);
     const self = await checkRef(tx, t, org.id, data.featureId, "featureId", "feature", {
       unchanged: true,
     });
     if (!self) throw notFound("feature");
     assertCanEditPlanning(ctx, self.productGroupId);
-    const deps = await listDependencies(tx, self.id);
+    const deps = await listDependencies({ db: tx, organizationId: org.id }, self.id);
     const dep = deps.find((x) => x.id === data.dependencyId);
     if (!dep) throw notFound("dependency");
     await tx.delete(schema.dependency).where(eq(schema.dependency.id, dep.id));

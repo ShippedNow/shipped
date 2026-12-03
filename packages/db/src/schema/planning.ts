@@ -37,6 +37,32 @@ export const organization = pgTable("organization", {
   updatedAt: updatedAt(),
 });
 
+export const MEMBER_ROLES = ["admin", "member"] as const;
+
+/**
+ * Who belongs to which organization, and as what. One login can belong to several
+ * organizations (the switcher lists them). Organization roles live here, not on user.
+ */
+export const member = pgTable(
+  "member",
+  {
+    id: id(),
+    organizationId: uuid()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    userId: uuid()
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    role: text({ enum: MEMBER_ROLES }).notNull().default("member"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("member_org_user_uq").on(t.organizationId, t.userId),
+    index("member_user_idx").on(t.userId),
+  ],
+);
+
 export const productGroup = pgTable(
   "product_group",
   {
@@ -110,6 +136,9 @@ export const initiative = pgTable(
 export const initiativeGoal = pgTable(
   "initiative_goal",
   {
+    organizationId: uuid()
+      .notNull()
+      .references(() => organization.id),
     initiativeId: uuid()
       .notNull()
       .references(() => initiative.id, { onDelete: "cascade" }),
@@ -202,6 +231,9 @@ export const DEPENDENCY_KINDS = ["blocks", "relates"] as const;
 export const dependency = pgTable(
   "dependency",
   {
+    organizationId: uuid()
+      .notNull()
+      .references(() => organization.id),
     id: id(),
     fromFeatureId: uuid()
       .notNull()

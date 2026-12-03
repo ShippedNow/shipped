@@ -1,43 +1,55 @@
-import { type Db, schema } from "@shipped/db";
-import { asc } from "@shipped/db/orm";
-import { type PlanningContext, PlanningError } from "./context";
+import { type Executor, type OrgScope, schema, type Tx, withOrg } from "@shipped/db";
+import { eq } from "@shipped/db/orm";
+import type { PlanningContext } from "./context";
 
-export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-export type Executor = Db | Tx;
+export type { Executor, OrgScope, Tx };
+export { withOrg };
 
 export type Organization = typeof schema.organization.$inferSelect;
 
-/** The instance's organization. There is one per instance today. */
-export async function findOrganization(db: Executor): Promise<Organization | null> {
-  const [org] = await db
+/**
+ * The scope's organization, read inside an open withOrg transaction. Row-level security means
+ * it can only ever be the organization the transaction was opened for.
+ */
+export async function requireOrganization(
+  tx: Executor,
+  organizationId: string,
+): Promise<Organization> {
+  const [org] = await tx
     .select()
     .from(schema.organization)
-    .orderBy(asc(schema.organization.createdAt))
-    .limit(1);
-  return org ?? null;
+    .where(eq(schema.organization.id, organizationId));
+  if (!org) throw new Error(`organization ${organizationId} is not visible in this transaction`);
+  return org;
 }
 
-export async function requireOrganization(db: Executor): Promise<Organization> {
-  const org = await findOrganization(db);
-  if (!org)
-    throw new PlanningError(
-      "not_set_up",
-      "This instance has no organization yet. An admin sets it up under Admin.",
-    );
-  return org;
+/** The organization a scope points at. */
+export async function getOrganization(scope: OrgScope): Promise<Organization> {
+  return withOrg(scope, (tx) => requireOrganization(tx, scope.organizationId));
 }
 
 export type AuditEntry = {
   organizationId: string;
   action: "create" | "update" | "archive" | "restore" | "link" | "unlink";
-  subjectType: "organization" | "product_group" | "goal" | "initiative" | "release" | "feature";
+  subjectType:
+    | "organization"
+    | "member"
+    | "product_group"
+    | "goal"
+    | "initiative"
+    | "release"
+    | "feature";
   subjectId: string;
   before?: Record<string, unknown> | null;
   after?: Record<string, unknown> | null;
 };
 
 /** Every planning write calls this inside its transaction (ADM-3). */
-export async function audit(tx: Executor, ctx: PlanningContext, entry: AuditEntry) {
+export async function audit(
+  tx: Executor,
+  ctx: Pick<PlanningContext, "actor" | "client">,
+  entry: AuditEntry,
+) {
   await tx.insert(schema.auditLog).values({
     organizationId: entry.organizationId,
     actorId: ctx.actor.userId,

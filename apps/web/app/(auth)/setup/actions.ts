@@ -34,5 +34,5 @@ export async function setupAction(_prev: SetupState, form: FormData): Promise<Se
   } catch {
     redirect("/sign-in?created=1");
   }
-  redirect("/welcome");
+  redirect("/");
 }

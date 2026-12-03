@@ -91,7 +91,9 @@ export {
   INVITE_DAYS,
   type Invitation,
   type InviteResult,
+  joinWithInvitation,
   listOpenInvitations,
+  type OpenInvitation,
   revokeInvitation,
 } from "./invites";
 export { createFirstAdmin, type FirstAdminResult, hasAnyUser } from "./setup";

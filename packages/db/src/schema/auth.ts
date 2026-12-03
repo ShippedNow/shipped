@@ -1,5 +1,6 @@
 import { bigint, boolean, index, integer, text, uuid } from "drizzle-orm/pg-core";
 import { createdAt, id, pgTable, ts, updatedAt } from "./columns";
+import { organization } from "./planning";
 
 // Tables Better Auth reads and writes. Shapes follow `npx auth generate` for our config
 // (email and password, admin plugin, database rate limits), with uuidv7 keys and timestamptz.
@@ -11,7 +12,8 @@ export const user = pgTable("user", {
   email: text().notNull().unique(),
   emailVerified: boolean().notNull().default(false),
   image: text(),
-  // Admin plugin: "admin" or "user".
+  // Admin plugin. "admin" here is a platform admin, who runs the instance; roles inside an
+  // organization live on member.
   role: text(),
   banned: boolean().default(false),
   banReason: text(),
@@ -89,11 +91,14 @@ export const rateLimit = pgTable("rate_limit", {
 export const invitation = pgTable(
   "invitation",
   {
+    organizationId: uuid()
+      .notNull()
+      .references(() => organization.id),
     id: id(),
     email: text().notNull(),
     name: text(),
-    // "admin" or "user", applied when the invitation is accepted.
-    role: text().notNull().default("user"),
+    // "admin" or "member": the membership role given when the invitation is accepted.
+    role: text().notNull().default("member"),
     tokenHash: text().notNull().unique(),
     invitedById: uuid().references(() => user.id, { onDelete: "set null" }),
     expiresAt: ts().notNull(),
@@ -102,5 +107,8 @@ export const invitation = pgTable(
     revokedAt: ts(),
     createdAt: createdAt(),
   },
-  (t) => [index("invitation_email_idx").on(t.email)],
+  (t) => [
+    index("invitation_email_idx").on(t.email),
+    index("invitation_org_idx").on(t.organizationId),
+  ],
 );

@@ -7,7 +7,9 @@ import {
   audit,
   defined,
   type Executor,
+  type OrgScope,
   requireOrganization,
+  withOrg,
 } from "./base";
 import { assertAdmin, conflict, invalid, notFound, type PlanningContext } from "./context";
 import { diff, optionalBoolean, parse, requiredText, versionField } from "./fields";
@@ -32,17 +34,22 @@ const updateInput = z.object({
 });
 
 export async function listProductGroups(
-  db: Executor,
+  scope: OrgScope,
   options: { includeArchived?: boolean } = {},
 ): Promise<ProductGroup[]> {
-  const org = await requireOrganization(db);
-  return db
-    .select()
-    .from(t)
-    .where(
-      and(eq(t.organizationId, org.id), options.includeArchived ? undefined : isNull(t.archivedAt)),
-    )
-    .orderBy(asc(t.name));
+  return withOrg(scope, async (db) => {
+    const org = { id: scope.organizationId };
+    return db
+      .select()
+      .from(t)
+      .where(
+        and(
+          eq(t.organizationId, org.id),
+          options.includeArchived ? undefined : isNull(t.archivedAt),
+        ),
+      )
+      .orderBy(asc(t.name));
+  });
 }
 
 async function assertKeyFree(tx: Executor, organizationId: string, key: string, exceptId?: string) {
@@ -65,8 +72,8 @@ export async function createProductGroup(
 ): Promise<ProductGroup> {
   assertAdmin(ctx);
   const data = parse(createInput, input);
-  return ctx.db.transaction(async (tx) => {
-    const org = await requireOrganization(tx);
+  return withOrg(ctx, async (tx) => {
+    const org = await requireOrganization(tx, ctx.organizationId);
     await assertKeyFree(tx, org.id, data.key);
     const [row] = await tx
       .insert(t)
@@ -90,8 +97,8 @@ export async function updateProductGroup(
 ): Promise<ProductGroup> {
   assertAdmin(ctx);
   const data = parse(updateInput, input);
-  return ctx.db.transaction(async (tx) => {
-    const org = await requireOrganization(tx);
+  return withOrg(ctx, async (tx) => {
+    const org = await requireOrganization(tx, ctx.organizationId);
     const [current] = await tx
       .select()
       .from(t)

@@ -1,12 +1,5 @@
-import {
-  findOrganization,
-  type Organization,
-  type PlanningContext,
-  PlanningError,
-} from "@shipped/planning";
-import { redirect } from "next/navigation";
-import { getDb } from "./db";
-import { requireSession } from "./session";
+import { type PlanningContext, PlanningError } from "@shipped/planning";
+import { orgFromForm } from "./org";
 
 export type FormState = {
   ok?: string;
@@ -16,21 +9,12 @@ export type FormState = {
   values?: Record<string, string | string[]>;
 };
 
-/** The signed-in person as a planning actor, writing through the web client. */
-export async function planningContext(): Promise<PlanningContext> {
-  const { user } = await requireSession();
-  return {
-    db: getDb(),
-    client: "web",
-    actor: { userId: user.id, name: user.name, role: user.role },
-  };
-}
-
-/** For planning pages: the organization, or off to set it up. */
-export async function requireOrganizationPage(): Promise<Organization> {
-  const org = await findOrganization(getDb());
-  if (!org) redirect("/welcome");
-  return org;
+/**
+ * The signed-in person as a planning actor in the organization the form was posted from. The
+ * membership is checked here, from the session, never taken from the form.
+ */
+export async function planningContext(form: FormData): Promise<PlanningContext> {
+  return (await orgFromForm(form)).ctx;
 }
 
 /** Form fields as a plain object. Names listed in `lists` keep every value (checkbox groups). */
@@ -41,6 +25,7 @@ export function formValues(
   const out: Record<string, string | string[]> = {};
   for (const key of new Set(form.keys())) {
     if (key.startsWith("$")) continue; // React's own action fields
+    if (key === "_org") continue; // which organization; read by orgFromForm, not a field
     out[key] = lists.includes(key) ? form.getAll(key).map(String) : String(form.get(key) ?? "");
   }
   for (const key of lists) out[key] ??= [];

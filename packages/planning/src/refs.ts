@@ -1,6 +1,6 @@
 import { schema } from "@shipped/db";
 import { and, eq, inArray } from "@shipped/db/orm";
-import type { Executor } from "./base";
+import { type Executor, type OrgScope, withOrg } from "./base";
 import { invalid } from "./context";
 
 // Checks that a referenced row exists in the organization. A reference that is being newly set
@@ -48,19 +48,28 @@ export async function checkGoalIds(
   if (rows.length !== new Set(ids).size) throw invalid(field, "One of those goals does not exist.");
 }
 
-export async function checkOwner(tx: Executor, id: string | null | undefined): Promise<void> {
+/** An owner must be a member of the organization, not just anyone with a login here. */
+export async function checkOwner(
+  tx: Executor,
+  organizationId: string,
+  id: string | null | undefined,
+): Promise<void> {
   if (!id) return;
   const [row] = await tx
-    .select({ id: schema.user.id })
-    .from(schema.user)
-    .where(eq(schema.user.id, id));
-  if (!row) throw invalid("ownerId", "That person does not exist.");
+    .select({ id: schema.member.userId })
+    .from(schema.member)
+    .where(and(eq(schema.member.organizationId, organizationId), eq(schema.member.userId, id)));
+  if (!row) throw invalid("ownerId", "That person is not in this organization.");
 }
 
-/** People who can own planning items, for owner pickers. */
-export async function listPeople(db: Executor): Promise<{ id: string; name: string }[]> {
-  return db
-    .select({ id: schema.user.id, name: schema.user.name })
-    .from(schema.user)
-    .orderBy(schema.user.name);
+/** The organization's members, for owner pickers. Never everyone on the instance. */
+export async function listPeople(scope: OrgScope): Promise<{ id: string; name: string }[]> {
+  return withOrg(scope, (tx) =>
+    tx
+      .select({ id: schema.user.id, name: schema.user.name })
+      .from(schema.member)
+      .innerJoin(schema.user, eq(schema.user.id, schema.member.userId))
+      .where(eq(schema.member.organizationId, scope.organizationId))
+      .orderBy(schema.user.name),
+  );
 }

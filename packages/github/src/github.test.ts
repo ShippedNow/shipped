@@ -40,15 +40,19 @@ describe("webhook signatures", () => {
 });
 
 describe("manifest", () => {
-  const m = buildManifest({ name: "Shipped Test", baseUrl: "https://app.shipped.now/" });
+  const m = buildManifest({
+    name: "Shipped Test",
+    baseUrl: "https://app.shipped.now/",
+    adminPath: "/acme/admin/github",
+  });
 
   it("points every URL at the instance", () => {
     expect(m.hook_attributes).toEqual({
       url: "https://app.shipped.now/api/webhooks/github",
       active: true,
     });
-    expect(m.redirect_url).toBe("https://app.shipped.now/admin/github/callback");
-    expect(m.setup_url).toBe("https://app.shipped.now/admin/github");
+    expect(m.redirect_url).toBe("https://app.shipped.now/acme/admin/github/callback");
+    expect(m.setup_url).toBe("https://app.shipped.now/acme/admin/github");
   });
 
   it("asks only for read access and is private", () => {

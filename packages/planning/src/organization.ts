@@ -1,12 +1,10 @@
-import { schema, sql } from "@shipped/db";
-import { eq } from "@shipped/db/orm";
+import { asSystem, type Executor, schema, sql } from "@shipped/db";
+import { and, asc, eq } from "@shipped/db/orm";
 import { z } from "zod";
-import { audit, findOrganization, type Organization, requireOrganization } from "./base";
-import { assertAdmin, conflict, invalid, type PlanningContext, PlanningError } from "./context";
+import { audit, type Organization, requireOrganization, withOrg } from "./base";
+import { type ActorContext, assertAdmin, conflict, invalid, type PlanningContext } from "./context";
 import { diff, parse, requiredText, versionField } from "./fields";
-import { KEY_PREFIX_PATTERN, LABEL_MAX, NAME_MAX } from "./rules";
-
-const ORG_SETUP_LOCK = 7_301_002;
+import { KEY_PREFIX_PATTERN, LABEL_MAX, NAME_MAX, RESERVED_SLUGS, SLUG_PATTERN } from "./rules";
 
 const prefixField = z
   .string({ error: "Enter a key prefix." })
@@ -16,8 +14,21 @@ const prefixField = z
     error: "Use 2 to 6 letters or digits, starting with a letter, like SHP.",
   });
 
-const setupInput = z.object({
+const slugField = z.preprocess(
+  (v) => (typeof v === "string" ? v.trim().toLowerCase() : v),
+  z
+    .string()
+    .regex(SLUG_PATTERN, {
+      error: "Use 2 to 40 lower-case letters, digits or dashes, like acme or acme-labs.",
+    })
+    .refine((v) => !RESERVED_SLUGS.has(v), { error: "That address is reserved. Pick another." })
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+);
+
+const createInput = z.object({
   name: requiredText("name", NAME_MAX),
+  slug: slugField,
   featureKeyPrefix: prefixField,
 });
 
@@ -70,7 +81,6 @@ export function isOnboarded(org: Organization | null): boolean {
 }
 
 export type { Organization };
-export { findOrganization, requireOrganization };
 
 function slugify(name: string): string {
   const slug = name
@@ -88,32 +98,109 @@ export function keysIssued(org: Organization): boolean {
   return org.nextFeatureNumber > 1 || org.nextInitiativeNumber > 1;
 }
 
-/** Creates the instance's one organization. Admin only, and only once. */
-export async function setupOrganization(
-  ctx: PlanningContext,
-  input: unknown,
-): Promise<Organization> {
-  assertAdmin(ctx);
-  const data = parse(setupInput, input);
-  return ctx.db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(${ORG_SETUP_LOCK})`);
-    if (await findOrganization(tx))
-      throw new PlanningError("conflict", "This instance already has an organization.");
+export type Membership = {
+  organizationId: string;
+  slug: string;
+  name: string;
+  role: "admin" | "member";
+};
+
+/** Every organization a person belongs to, for the switcher. Crosses organizations on purpose. */
+export async function listMemberships(db: Executor, userId: string): Promise<Membership[]> {
+  return asSystem(db, (tx) =>
+    tx
+      .select({
+        organizationId: schema.organization.id,
+        slug: schema.organization.slug,
+        name: schema.organization.name,
+        role: schema.member.role,
+      })
+      .from(schema.member)
+      .innerJoin(schema.organization, eq(schema.organization.id, schema.member.organizationId))
+      .where(eq(schema.member.userId, userId))
+      .orderBy(asc(schema.organization.name)),
+  );
+}
+
+/**
+ * The organization at a URL slug and the person's membership in it, or null when either is
+ * missing. One answer for both, so a URL does not reveal which organizations exist.
+ */
+export async function findMembershipBySlug(
+  db: Executor,
+  slug: string,
+  userId: string,
+): Promise<{ organization: Organization; role: "admin" | "member" } | null> {
+  if (!SLUG_PATTERN.test(slug)) return null;
+  const [row] = await asSystem(db, (tx) =>
+    tx
+      .select({ organization: schema.organization, role: schema.member.role })
+      .from(schema.organization)
+      .innerJoin(
+        schema.member,
+        and(
+          eq(schema.member.organizationId, schema.organization.id),
+          eq(schema.member.userId, userId),
+        ),
+      )
+      .where(eq(schema.organization.slug, slug)),
+  );
+  return row ?? null;
+}
+
+/** Whether any organization exists yet, for the self-hosted first run. */
+export async function anyOrganization(db: Executor): Promise<boolean> {
+  const rows = await asSystem(db, (tx) =>
+    tx.select({ id: schema.organization.id }).from(schema.organization).limit(1),
+  );
+  return rows.length > 0;
+}
+
+async function freeSlug(tx: Executor, base: string): Promise<string> {
+  for (let n = 1; n < 100; n++) {
+    const candidate = n === 1 ? base : `${base.slice(0, 37)}-${n}`;
+    if (RESERVED_SLUGS.has(candidate)) continue;
+    const [taken] = await tx
+      .select({ id: schema.organization.id })
+      .from(schema.organization)
+      .where(eq(schema.organization.slug, candidate));
+    if (!taken) return candidate;
+  }
+  throw invalid("slug", "Pick an address for the organization.");
+}
+
+/**
+ * Creates an organization and makes the actor its first admin. Who may create one (anyone signed
+ * in on the hosted service, only platform admins when self-hosted) is decided by the caller.
+ */
+export async function createOrganization(ctx: ActorContext, input: unknown): Promise<Organization> {
+  const data = parse(createInput, input);
+  return asSystem(ctx.db, async (tx) => {
+    let slug: string;
+    if (data.slug) {
+      const [taken] = await tx
+        .select({ id: schema.organization.id })
+        .from(schema.organization)
+        .where(eq(schema.organization.slug, data.slug));
+      if (taken) throw invalid("slug", "Another organization already uses that address.");
+      slug = data.slug;
+    } else {
+      slug = await freeSlug(tx, slugify(data.name));
+    }
     const [org] = await tx
       .insert(schema.organization)
-      .values({
-        name: data.name,
-        slug: slugify(data.name),
-        featureKeyPrefix: data.featureKeyPrefix,
-      })
+      .values({ name: data.name, slug, featureKeyPrefix: data.featureKeyPrefix })
       .returning();
     if (!org) throw new Error("organization insert returned nothing");
+    await tx
+      .insert(schema.member)
+      .values({ organizationId: org.id, userId: ctx.actor.userId, role: "admin" });
     await audit(tx, ctx, {
       organizationId: org.id,
       action: "create",
       subjectType: "organization",
       subjectId: org.id,
-      after: { name: org.name, featureKeyPrefix: org.featureKeyPrefix },
+      after: { name: org.name, slug: org.slug, featureKeyPrefix: org.featureKeyPrefix },
     });
     return org;
   });
@@ -125,8 +212,8 @@ export async function updateOrganization(
 ): Promise<Organization> {
   assertAdmin(ctx);
   const data = parse(updateInput, input);
-  return ctx.db.transaction(async (tx) => {
-    const current = await requireOrganization(tx);
+  return withOrg(ctx, async (tx) => {
+    const current = await requireOrganization(tx, ctx.organizationId);
     const [locked] = await tx
       .select()
       .from(schema.organization)
@@ -198,8 +285,8 @@ export async function updateOrganization(
  */
 export async function completeOnboarding(ctx: PlanningContext): Promise<void> {
   assertAdmin(ctx);
-  await ctx.db.transaction(async (tx) => {
-    const org = await requireOrganization(tx);
+  await withOrg(ctx, async (tx) => {
+    const org = await requireOrganization(tx, ctx.organizationId);
     if (isOnboarded(org)) return;
     await tx
       .update(schema.organization)

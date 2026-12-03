@@ -47,19 +47,26 @@ export function defaultAppName(organizationName: string): string {
 }
 
 /**
- * The manifest for one instance. `baseUrl` is the instance's public origin: the webhook URL is
- * fixed into the app, which is why each instance has its own app.
+ * The manifest for one organization's own app (the self-hosted path). `baseUrl` is the
+ * instance's public origin; `adminPath` is that organization's GitHub admin page, such as
+ * /acme/admin/github, where GitHub sends the admin back. Every app shares the one webhook URL:
+ * deliveries name their app in a header, which picks the secret that verifies them.
  */
-export function buildManifest(input: { name: string; baseUrl: string }): AppManifest {
+export function buildManifest(input: {
+  name: string;
+  baseUrl: string;
+  adminPath: string;
+}): AppManifest {
   const base = input.baseUrl.replace(/\/+$/, "");
+  const admin = `/${input.adminPath.replace(/^\/+|\/+$/g, "")}`;
   return {
     name: input.name,
     url: "https://www.shipped.now",
     description: "Reads pull requests, commits and deployments for Shipped.",
     hook_attributes: { url: `${base}/api/webhooks/github`, active: true },
-    redirect_url: `${base}/admin/github/callback`,
+    redirect_url: `${base}${admin}/callback`,
     // Where GitHub sends the admin after they install the app or change its repositories.
-    setup_url: `${base}/admin/github`,
+    setup_url: `${base}${admin}`,
     setup_on_update: true,
     public: false,
     request_oauth_on_install: false,
