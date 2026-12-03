@@ -38,7 +38,14 @@ export async function createFirstAdmin(
       // It writes through Better Auth's own pool, outside this transaction; the lock is held
       // until this transaction ends, which is after the user exists.
       const { user } = await auth.api.createUser({
-        body: { name: input.name, email: input.email, password: input.password, role: "admin" },
+        body: {
+          name: input.name,
+          email: input.email,
+          password: input.password,
+          role: "admin",
+          // Whoever holds the setup code runs the instance; there is nothing to confirm.
+          data: { emailVerified: true },
+        },
       });
       return { ok: true, userId: user.id } as const;
     } catch (err) {

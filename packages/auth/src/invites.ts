@@ -257,7 +257,14 @@ export async function acceptInvitation(
       // Server-side call with no headers, which the admin plugin allows. It writes through Better
       // Auth's own pool; the row lock is held until this transaction ends, after the user exists.
       const { user } = await auth.api.createUser({
-        body: { name, email: invitation.email, password: input.password, role: "user" },
+        body: {
+          name,
+          email: invitation.email,
+          password: input.password,
+          role: "user",
+          // An admin vouched for this address by inviting it; the link is their proof of it.
+          data: { emailVerified: true },
+        },
       });
       await join(tx, invitation, user.id);
       return {

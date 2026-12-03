@@ -215,6 +215,9 @@ importers:
       '@shipped/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@shipped/email':
+        specifier: workspace:*
+        version: link:../../packages/email
       '@shipped/github':
         specifier: workspace:*
         version: link:../../packages/github
@@ -282,6 +285,8 @@ importers:
       drizzle-kit:
         specifier: 1.0.0-rc.6
         version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7))
+
+  packages/email: {}
 
   packages/github:
     dependencies:
