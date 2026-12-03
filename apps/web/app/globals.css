@@ -271,9 +271,10 @@ body.keel {
 .app-orgswitch__menu a span:last-child[aria-hidden] {
   margin-left: auto;
 }
-.app-orgswitch__create {
+.app-orgswitch__menu a.app-orgswitch__create {
   border-top: 1px solid var(--line);
   margin-top: var(--space-1);
-  padding-top: var(--space-3) !important;
-  color: var(--link) !important;
+  padding-top: var(--space-3);
+  border-radius: 0;
+  color: var(--link);
 }

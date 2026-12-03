@@ -15,6 +15,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm, CheckboxList, SelectField, TextArea, TextField } from "@/components/forms";
+import { getMailer } from "@/lib/email";
 import { goalOptions, groupOptions, peopleOptions } from "@/lib/options";
 import { requireOrg } from "@/lib/org";
 import { InviteForm } from "../admin/users/forms";
@@ -205,9 +206,10 @@ export default async function WelcomePage({
         {step === "team" && (
           <>
             <p className="app-status">
-              Create a link for each person and send it to them yourself, in chat or email. They
-              choose their own password. Members plan and edit; admins also manage the team and
-              settings.
+              {getMailer()
+                ? "Invite each person by email; you'll also get the link to share another way."
+                : "Create a link for each person and send it to them yourself, in chat or email."}{" "}
+              Members plan and edit; admins also manage the team and settings.
             </p>
             {(people > 1 || invitations.length > 0) && (
               <p className="keel-meta">

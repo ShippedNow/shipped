@@ -80,13 +80,34 @@ them from the menu at the top left, like Slack workspaces.
   for the app; tests create each database owned by an ordinary role. `packages/planning/src/tenancy.test.ts`
   checks isolation.
 - Who may create an organization: anyone signed in when hosted, platform admins when
-  self-hosted (`lib/mode.ts`). Public sign-up for the hosted service comes with email delivery.
+  self-hosted (`lib/mode.ts`).
+
+## Email
+
+Postmark sends everything (`@shipped/email`): email confirmation, password reset and invitations.
+With `POSTMARK_SERVER_TOKEN` set, Shipped uses it; in development without a token, emails are
+printed to the server log, links included; in production without one, nothing that needs email
+is offered.
+
+- Hosted (`SHIPPED_MODE=hosted`) with email: anyone can sign up at `/sign-up`, and must confirm
+  their address before they can sign in. The confirmation link signs them in, and they create an
+  organization or accept an invitation. Accounts made by setup or by accepting an invitation
+  count as confirmed.
+- "Forgot your password?" appears wherever email works. Reset links last an hour, and the answer
+  is the same whether or not the address has an account.
+- Invitations are emailed when possible; the admin always gets the link too.
+- Sign-up, reset and resend are limited to 3 a minute per address.
+
+| Variable                | What it is                                                                                   |
+| ----------------------- | -------------------------------------------------------------------------------------------- |
+| `POSTMARK_SERVER_TOKEN` | Server API token of the Postmark server. Secret.                                             |
+| `EMAIL_FROM`            | Optional. Default `Shipped <no-reply@shipped.now>`; its domain must be verified in Postmark. |
 
 ## Sign-in
 
 Local email and password, through Better Auth. Entra SSO comes later as a second method.
 
-- There is no public sign-up yet. On an empty instance, `/sign-in` sends you to `/setup`, which
+- Public sign-up exists only when hosted with email (see Email). On an empty instance, `/sign-in` sends you to `/setup`, which
   creates the first platform admin and signs them in; they then create the first organization. Setup needs the `SHIPPED_SETUP_CODE` secret, so a
   stranger who finds the instance first cannot claim it. Without that variable, setup is closed.
 - Everyone else joins an organization by invitation. An organization admin creates a link at

@@ -67,7 +67,7 @@ export function InviteForm() {
           </p>
         )}
         <button className="keel-btn keel-btn--primary" type="submit" disabled={pending}>
-          {pending ? "Creating link" : "Create invitation link"}
+          {pending ? "Inviting" : "Invite"}
         </button>
       </form>
       {state.link && (

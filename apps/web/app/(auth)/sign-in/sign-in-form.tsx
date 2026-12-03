@@ -23,7 +23,9 @@ export function SignInForm({ next }: { next: string }) {
       setError(
         error.status === 429
           ? "Too many attempts. Wait a minute and try again."
-          : "That email and password do not match an account.",
+          : error.status === 403
+            ? "Confirm your email first. We've sent a new link; it works for an hour."
+            : "That email and password do not match an account.",
       );
       return;
     }

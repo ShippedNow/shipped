@@ -30,6 +30,16 @@ export type AuthConfig = {
   trustedOrigins?: string[];
   /** In the Next.js app: lets server actions that sign someone in set the session cookie. */
   nextCookies?: boolean;
+  /**
+   * Public sign-up, for the hosted service. Anyone may create a login, and must confirm their
+   * email before they can sign in. Needs `email`.
+   */
+  signUp?: boolean;
+  /** Sends verification and password-reset emails. Without it, neither is offered. */
+  email?: {
+    sendVerification: (to: { email: string; name: string }, url: string) => Promise<void>;
+    sendPasswordReset: (to: { email: string; name: string }, url: string) => Promise<void>;
+  };
 };
 
 /**
@@ -37,6 +47,9 @@ export type AuthConfig = {
  * setup page, and admins create everyone else. Entra SSO is added later as a second method.
  */
 export function createAuth(config: AuthConfig) {
+  if (config.signUp && !config.email) throw new Error("Public sign-up needs email delivery.");
+  const signUp = Boolean(config.signUp);
+  const email = config.email;
   return betterAuth({
     appName: "Shipped",
     baseURL: config.baseURL,
@@ -51,12 +64,30 @@ export function createAuth(config: AuthConfig) {
     },
     emailAndPassword: {
       enabled: true,
-      disableSignUp: true,
+      disableSignUp: !signUp,
+      // With public sign-up, a session only after the address is confirmed. Accounts made by
+      // setup or by accepting an invitation are marked verified when they are created.
+      requireEmailVerification: signUp,
+      sendResetPassword: email
+        ? async ({ user, url }) =>
+            email.sendPasswordReset({ email: user.email, name: user.name }, url)
+        : undefined,
+      resetPasswordTokenExpiresIn: 60 * 60,
       minPasswordLength: MIN_PASSWORD_LENGTH,
       maxPasswordLength: MAX_PASSWORD_LENGTH,
       // Signing in elsewhere stays valid after a reset; an admin can revoke sessions.
       revokeSessionsOnPasswordReset: true,
     },
+    emailVerification: email
+      ? {
+          sendOnSignUp: signUp,
+          sendOnSignIn: signUp,
+          autoSignInAfterVerification: true,
+          expiresIn: 60 * 60,
+          sendVerificationEmail: async ({ user, url }) =>
+            email.sendVerification({ email: user.email, name: user.name }, url),
+        }
+      : undefined,
     session: {
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,
@@ -69,6 +100,10 @@ export function createAuth(config: AuthConfig) {
       max: 100,
       customRules: {
         "/sign-in/email": { window: 60, max: 5 },
+        // Each of these sends an email, so they are kept slow.
+        "/sign-up/email": { window: 60, max: 3 },
+        "/request-password-reset": { window: 60, max: 3 },
+        "/send-verification-email": { window: 60, max: 3 },
       },
     },
     hooks: { before: enforceAdminPasswordRules },
