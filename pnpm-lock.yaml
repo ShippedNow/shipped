@@ -215,6 +215,9 @@ importers:
       '@shipped/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@shipped/planning':
+        specifier: workspace:*
+        version: link:../../packages/planning
       '@shipped/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -276,6 +279,15 @@ importers:
       drizzle-kit:
         specifier: 1.0.0-rc.6
         version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)(zod@4.6.7))
+
+  packages/planning:
+    dependencies:
+      '@shipped/db':
+        specifier: workspace:*
+        version: link:../db
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/ui:
     dependencies:

@@ -5,16 +5,17 @@ a Next.js web app, a worker and a Postgres database, all from one image.
 
 ## Layout
 
-| Path             | What it is                                                                       |
-| ---------------- | -------------------------------------------------------------------------------- |
-| `apps/web`       | Next.js app: UI, API routes, health checks. Later the MCP endpoint and webhooks. |
-| `apps/worker`    | Background jobs on pg-boss.                                                      |
-| `packages/auth`  | Better Auth setup, password rules and first-admin setup.                         |
-| `packages/core`  | Domain types and pure logic. No I/O.                                             |
-| `packages/db`    | Drizzle schema, migrations and the database client.                              |
-| `packages/ui`    | Keel design tokens, component classes and React components.                      |
-| `deploy/compose` | Postgres 18 for local development.                                               |
-| `deploy/fly`     | Fly.io config and deploy script, shared by every instance.                       |
+| Path                | What it is                                                                       |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `apps/web`          | Next.js app: UI, API routes, health checks. Later the MCP endpoint and webhooks. |
+| `apps/worker`       | Background jobs on pg-boss.                                                      |
+| `packages/auth`     | Better Auth setup, password rules and first-admin setup.                         |
+| `packages/core`     | Domain types and pure logic. No I/O.                                             |
+| `packages/db`       | Drizzle schema, migrations and the database client.                              |
+| `packages/planning` | Planning data: the one write path for the web app and, later, MCP tools.         |
+| `packages/ui`       | Keel design tokens, component classes and React components.                      |
+| `deploy/compose`    | Postgres 18 for local development.                                               |
+| `deploy/fly`        | Fly.io config and deploy script, shared by every instance.                       |
 
 ## Local development
 
@@ -75,6 +76,26 @@ Local email and password, through Better Auth. Entra SSO comes later as a second
 | `BETTER_AUTH_URL`    | Public origin, for example `https://shipped-test.fly.dev`       |
 | `BETTER_AUTH_SECRET` | Signs session cookies. `openssl rand -base64 32`                |
 | `SHIPPED_SETUP_CODE` | One-time code to create the first admin. `openssl rand -hex 16` |
+
+## Planning data
+
+Goals, initiatives, features, releases, dependencies and product groups (PLN-1, PLN-2). Every
+read and write goes through `@shipped/planning`, which the MCP tools will call too.
+
+- After the first admin signs in, they set up the organization: a name and the feature key
+  prefix. Then they add product groups under Admin.
+- Feature keys are `<prefix>-<number>`, like `SHP-142`; initiative keys are `<prefix>-I<number>`.
+  Keys carry no product group, because features move between groups, and never change. The
+  prefix can change until the first key is issued. See
+  [docs/decisions/0001-feature-keys.md](docs/decisions/0001-feature-keys.md).
+- Nothing is deleted. Items are archived and stay readable; dependencies are the exception and
+  can be removed.
+- Every write carries the version it read, so an edit made on a stale page is refused instead
+  of overwriting someone else's change.
+- Every write lands in `audit_log` with who made it and through which client (ADM-3). Each item's
+  page shows its history.
+- Until per-group roles exist (ADM-2), any signed-in person can edit planning data; only admins
+  manage the organization and product groups. The check lives in `assertCanEditPlanning`.
 
 ## GitHub
 

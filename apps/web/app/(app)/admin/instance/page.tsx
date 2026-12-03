@@ -26,7 +26,7 @@ export default async function InstancePage() {
   return (
     <>
       <div className="keel-stack">
-        <span className="keel-eyebrow">Foundation build</span>
+        <span className="keel-eyebrow">Admin</span>
         <h1 className="app-title">Instance</h1>
         <p className="app-status">{sentence}</p>
       </div>

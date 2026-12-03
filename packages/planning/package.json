@@ -1,0 +1,17 @@
+{
+  "name": "@shipped/planning",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./rules": "./src/rules.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@shipped/db": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

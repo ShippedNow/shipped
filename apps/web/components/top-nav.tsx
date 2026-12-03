@@ -3,10 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export function TopNav({ links }: { links: { href: string; label: string }[] }) {
+export function TopNav({
+  links,
+  className = "keel-nav",
+  label = "Main",
+}: {
+  links: { href: string; label: string }[];
+  className?: string;
+  label?: string;
+}) {
   const pathname = usePathname();
   return (
-    <nav className="keel-nav" aria-label="Main">
+    <nav className={className} aria-label={label}>
       {links.map((link) => {
         const current = link.href === "/" ? pathname === "/" : pathname.startsWith(link.href);
         return (

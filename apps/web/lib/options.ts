@@ -1,0 +1,60 @@
+import {
+  listGoals,
+  listInitiatives,
+  listPeople,
+  listProductGroups,
+  listReleases,
+} from "@shipped/planning";
+import type { Option } from "@/components/forms";
+import { getDb } from "./db";
+
+// Choices for planning forms. Only active items are offered; a field already pointing at an
+// archived item keeps it (passed in as `keep`) so saving the form does not silently clear it.
+
+function withKept(options: Option[], keep?: { value: string | null | undefined; label: string }) {
+  if (!keep?.value || options.some((o) => o.value === keep.value)) return options;
+  return [...options, { value: keep.value, label: `${keep.label} (archived)` }];
+}
+
+export async function groupOptions(keep?: { value: string | null | undefined; label: string }) {
+  const groups = await listProductGroups(getDb());
+  return withKept(
+    groups.map((g) => ({ value: g.id, label: `${g.key} · ${g.name}` })),
+    keep,
+  );
+}
+
+export async function initiativeOptions(keep?: {
+  value: string | null | undefined;
+  label: string;
+}) {
+  const rows = await listInitiatives(getDb());
+  return withKept(
+    rows.map((i) => ({ value: i.id, label: `${i.key} · ${i.title}` })),
+    keep,
+  );
+}
+
+export async function releaseOptions(keep?: { value: string | null | undefined; label: string }) {
+  const rows = await listReleases(getDb());
+  return withKept(
+    rows.map((r) => ({ value: r.id, label: `${r.productGroupKey} · ${r.name}` })),
+    keep,
+  );
+}
+
+/** Active goals, plus any archived ones listed in `keep` (already linked, so not dropped on save). */
+export async function goalOptions(options: { exclude?: string; keep?: (string | null)[] } = {}) {
+  const rows = await listGoals(getDb(), { includeArchived: true });
+  return rows
+    .filter((g) => g.id !== options.exclude && (!g.archivedAt || options.keep?.includes(g.id)))
+    .map((g) => ({
+      value: g.id,
+      label: `${g.title}${g.productGroupKey ? ` (${g.productGroupKey})` : " (company)"}${g.timeFrame ? ` · ${g.timeFrame}` : ""}${g.archivedAt ? " (archived)" : ""}`,
+    }));
+}
+
+export async function peopleOptions() {
+  const people = await listPeople(getDb());
+  return people.map((p) => ({ value: p.id, label: p.name }));
+}

@@ -6,8 +6,13 @@ export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { user } = await requireSession();
-  const links = [{ href: "/", label: "Instance" }];
-  if (user.role === "admin") links.push({ href: "/admin/users", label: "Users" });
+  const links = [
+    { href: "/features", label: "Features" },
+    { href: "/initiatives", label: "Initiatives" },
+    { href: "/releases", label: "Releases" },
+    { href: "/goals", label: "Goals" },
+  ];
+  if (user.role === "admin") links.push({ href: "/admin", label: "Admin" });
 
   return (
     <>

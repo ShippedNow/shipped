@@ -89,6 +89,18 @@
   border-color: var(--link-hover);
   background: var(--link-hover);
 }
+/* A link that looks like a button keeps the button's colours, not the link's. */
+.keel a.keel-btn,
+.keel a.keel-btn:hover {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink);
+  text-decoration: none;
+}
+.keel a.keel-btn--primary,
+.keel a.keel-btn--primary:hover {
+  color: var(--on-accent);
+}
 
 .keel-rail {
   display: grid;
@@ -370,4 +382,94 @@
   color: var(--ink);
   font-size: 13px;
   line-height: 19px;
+}
+
+/* Forms, continued: long text, field-level problems, choice lists. */
+textarea.keel-input {
+  min-height: 112px;
+  padding: var(--space-2) var(--space-3);
+  line-height: 20px;
+  resize: vertical;
+}
+.keel-input[aria-invalid="true"] {
+  border-color: var(--flag-line);
+}
+.keel-field__hint,
+.keel-field__error {
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--muted);
+}
+.keel-field__error {
+  color: var(--ink);
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--flag);
+}
+.keel-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 220px;
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--ground);
+}
+.keel-choice {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: 13px;
+  line-height: 19px;
+  min-height: 28px;
+}
+.keel-choice input {
+  accent-color: var(--accent);
+}
+
+/* Table: rows of planning items. Keys in mono, one line per row. */
+.keel-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 19px;
+}
+.keel-table th {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+.keel-table td {
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--surface-raised);
+  vertical-align: top;
+}
+.keel-table tr:last-child td {
+  border-bottom: 0;
+}
+.keel .keel-table a:any-link {
+  color: var(--ink-strong);
+  text-decoration: none;
+}
+.keel .keel-table a:any-link:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.keel-table__empty {
+  color: var(--muted);
+  text-align: center;
+}
+.keel-btn--quiet {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  font-size: 13px;
 }
