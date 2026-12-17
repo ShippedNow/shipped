@@ -1,0 +1,90 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "a176b807-aade-426a-8f54-8ad41bb40237",
+  "prevIds": [
+    "046b764f-cd66-433f-ac6b-8ce89ff2d662"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "evidence_item",
+        "edge_refs"
+      ],
+      "writes": [
+        "s|col|public.evidence_item.edge_refs",
+        "n|col|public.evidence_item.edge_refs",
+        "e|col|public.evidence_item.edge_refs"
+      ],
+      "reads": [
+        "n|tbl|public.evidence_item",
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "evidence_item",
+        "evidence_item_edge_refs_idx"
+      ],
+      "writes": [
+        "s|idx|public.evidence_item_edge_refs_idx",
+        "n|idx|public.evidence_item_edge_refs_idx",
+        "e|idx|public.evidence_item_edge_refs_idx",
+        "n|rel|public.evidence_item_edge_refs_idx"
+      ],
+      "reads": [
+        "n|tbl|public.evidence_item",
+        "n|sch|public",
+        "n|col|public.evidence_item.edge_refs"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evidence_item",
+        "name": "edge_refs",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "evidence_item",
+        "name": "evidence_item_edge_refs_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "edge_refs",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

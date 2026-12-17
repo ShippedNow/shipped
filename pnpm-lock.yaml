@@ -309,6 +309,15 @@ importers:
         specifier: workspace:*
         version: link:../db
 
+  packages/ingest:
+    dependencies:
+      '@shipped/connectors':
+        specifier: workspace:*
+        version: link:../connectors
+      '@shipped/db':
+        specifier: workspace:*
+        version: link:../db
+
   packages/planning:
     dependencies:
       '@shipped/db':
