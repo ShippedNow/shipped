@@ -303,8 +303,8 @@ describe("last activity", () => {
   });
 });
 
-// P1 rules, tracked in #33 (revert detection, sticky Shipped, status history, recompute).
-describe("rules that apply to every state (P1, #33)", () => {
+// P1 rules, tracked in #34 (revert detection, sticky Shipped, status history, recompute).
+describe("rules that apply to every state (P1, #34)", () => {
   test.todo("Shipped is sticky: later PRs show as follow-up activity");
   test.todo("A revert PR marks the original as reverted, and it stops counting as merged");
   test.todo("Shipped goes back only on a revert or a production rollback");
