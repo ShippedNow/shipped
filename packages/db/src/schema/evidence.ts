@@ -1,3 +1,4 @@
+import { EDGE_KINDS, EVIDENCE_KINDS } from "@shipped/core";
 import { boolean, index, jsonb, real, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { createdAt, id, pgTable, ts, updatedAt } from "./columns";
@@ -109,14 +110,6 @@ export const rawDelivery = pgTable(
   ],
 );
 
-export const EVIDENCE_KINDS = [
-  "work_item",
-  "pull_request",
-  "spec",
-  "deployment",
-  "pipeline_run",
-] as const;
-
 /** Latest snapshot of an item. Upserted only when source_version is newer than the stored one. */
 export const evidenceItem = pgTable(
   "evidence_item",
@@ -170,8 +163,6 @@ export const evidenceTransition = pgTable(
   },
   (t) => [index("evidence_transition_item_idx").on(t.evidenceItemId, t.occurredAt)],
 );
-
-export const EDGE_KINDS = ["implements", "child_of", "deploys", "contains", "reverts"] as const;
 
 export const evidenceEdge = pgTable(
   "evidence_edge",

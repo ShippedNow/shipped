@@ -1,0 +1,25 @@
+[
+  {
+    "request": {
+      "method": "GET",
+      "url": "https://tracker.example.test/scopes/proj-1/changes?since=2026-12-01T00%3A00%3A00.000Z"
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "items": [{ "id": 101, "type": "task" }, { "id": 202, "type": "pr" }],
+        "next": "p2"
+      }
+    }
+  },
+  {
+    "request": {
+      "method": "GET",
+      "url": "https://tracker.example.test/scopes/proj-1/changes?since=2026-12-01T00%3A00%3A00.000Z&page=p2"
+    },
+    "response": {
+      "status": 200,
+      "body": { "items": [{ "id": 303, "type": "task" }], "next": null }
+    }
+  }
+]

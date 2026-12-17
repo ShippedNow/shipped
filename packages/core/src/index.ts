@@ -32,4 +32,18 @@ export function progressSegments(state: FeatureState): number {
   return FEATURE_STATES.indexOf(state);
 }
 
+/** Kinds of evidence a connector reads. */
+export const EVIDENCE_KINDS = [
+  "work_item",
+  "pull_request",
+  "spec",
+  "deployment",
+  "pipeline_run",
+] as const;
+export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
+
+/** How two evidence items relate. */
+export const EDGE_KINDS = ["implements", "child_of", "deploys", "contains", "reverts"] as const;
+export type EdgeKind = (typeof EDGE_KINDS)[number];
+
 export * from "./status/engine";

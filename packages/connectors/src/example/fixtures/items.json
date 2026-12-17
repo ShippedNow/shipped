@@ -1,0 +1,43 @@
+[
+  {
+    "note": "An open work item",
+    "request": { "method": "GET", "url": "https://tracker.example.test/items/101" },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": 101,
+        "type": "task",
+        "title": "Add sign-in",
+        "status": "Doing",
+        "rev": 7,
+        "scope": "proj-1",
+        "parent": 100,
+        "created": "2026-12-01T10:00:00Z"
+      }
+    }
+  },
+  {
+    "note": "A merged pull request, squashed",
+    "request": { "method": "GET", "url": "https://tracker.example.test/items/202" },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": 202,
+        "type": "pr",
+        "title": "SHP-1 sign-in",
+        "status": "Merged",
+        "rev": 3,
+        "scope": "proj-1",
+        "merge_sha": "a1b2c3d4e5f6",
+        "implements": 101,
+        "created": "2026-12-02T10:00:00Z",
+        "closed": "2026-12-03T10:00:00Z"
+      }
+    }
+  },
+  {
+    "note": "Deleted at the source",
+    "request": { "method": "GET", "url": "https://tracker.example.test/items/999" },
+    "response": { "status": 404, "body": { "message": "Not found" } }
+  }
+]
