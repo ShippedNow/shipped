@@ -610,3 +610,286 @@ textarea.keel-input {
 .keel-crumbs [aria-current="page"] {
   color: var(--ink);
 }
+
+/* Stage strip: features by state with the counts inside; each segment filters the view. */
+.keel-stages {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+.keel .keel-stages__seg {
+  flex: var(--n, 1) 1 0;
+  min-width: 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-xs);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  overflow: hidden;
+  background: var(--seg-bg, var(--state-not-started));
+  color: var(--seg-fg, var(--ink));
+}
+.keel a.keel-stages__seg:hover {
+  color: var(--seg-fg);
+}
+.keel-stages__count {
+  font-size: 22px;
+  line-height: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.keel-stages__label {
+  font-size: 12px;
+  line-height: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.keel-stages .is-not-started {
+  --seg-bg: var(--state-not-started);
+  --seg-fg: var(--ink);
+}
+.keel-stages .is-specified {
+  --seg-bg: var(--state-specified);
+  --seg-fg: var(--ink-strong);
+}
+.keel-stages .is-building {
+  --seg-bg: var(--state-building);
+  --seg-fg: var(--on-accent);
+}
+.keel-stages .is-merged {
+  --seg-bg: var(--state-merged);
+  --seg-fg: var(--on-accent);
+}
+.keel-stages .is-shipped {
+  --seg-bg: var(--state-shipped);
+  --seg-fg: var(--on-accent);
+}
+.keel-stages .is-flagged {
+  --seg-bg: var(--flag);
+  --seg-fg: var(--on-flag);
+}
+.keel-stages [aria-pressed="false"],
+.keel-stages [data-dimmed] {
+  opacity: 0.45;
+}
+.keel-stages [aria-pressed="true"],
+.keel-stages [aria-current="true"] {
+  outline: 2px solid var(--ink-strong);
+  outline-offset: -2px;
+}
+
+/* Workload: one stacked bar per person, release or initiative, with the total at the right. */
+.keel-load {
+  display: grid;
+  grid-template-columns: minmax(120px, 220px) minmax(0, 1fr) 40px;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  font-size: 13px;
+  line-height: 19px;
+}
+.keel-load__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.keel-load__bar {
+  display: flex;
+  gap: 1px;
+  height: 8px;
+}
+.keel-load__bar > span {
+  border-radius: var(--radius-xs);
+}
+.keel-load__total {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: right;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+.keel-load__bar .is-not-started {
+  background: var(--state-not-started);
+}
+.keel-load__bar .is-specified {
+  background: var(--state-specified);
+}
+.keel-load__bar .is-building {
+  background: var(--state-building);
+}
+.keel-load__bar .is-merged {
+  background: var(--state-merged);
+}
+.keel-load__bar .is-shipped {
+  background: var(--state-shipped);
+}
+.keel-load__bar .is-flagged {
+  background: var(--flag);
+}
+
+/* Legend for the state colours. */
+.keel-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--muted);
+}
+.keel-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.keel-legend > span::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-xs);
+  background: var(--c, var(--line));
+}
+
+/* Drawer: the detail of one item beside a board or table, without leaving it. */
+.keel-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: min(480px, 100%);
+  padding: var(--space-5);
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+}
+.keel-drawer__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+.keel-drawer__title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.keel-facts {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+}
+.keel-facts dt {
+  color: var(--muted);
+}
+.keel-facts dd {
+  margin: 0;
+  color: var(--ink);
+}
+
+/* Timeline: initiatives and features against months; a today line; dashed bars for dates that
+   came from elsewhere. */
+.keel-timeline {
+  --cols: 9;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 19px;
+  overflow: hidden;
+}
+.keel-timeline__months,
+.keel-timeline__track {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  position: relative;
+}
+.keel-timeline__months {
+  border-bottom: 1px solid var(--line);
+}
+.keel-timeline__months > span {
+  padding: var(--space-2);
+  font-size: 12px;
+  color: var(--muted);
+  border-left: 1px solid var(--surface-raised);
+}
+.keel-timeline__label {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--surface-raised);
+  border-right: 1px solid var(--line);
+}
+.keel-timeline__label.is-child {
+  padding-left: var(--space-6);
+}
+.keel-timeline__track {
+  align-items: center;
+  border-bottom: 1px solid var(--surface-raised);
+  background-image: linear-gradient(to right, var(--surface-raised) 1px, transparent 1px);
+  background-size: calc(100% / var(--cols)) 100%;
+}
+.keel-timeline__bar {
+  grid-row: 1;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  background: var(--state-building);
+  color: var(--on-accent);
+}
+.keel-timeline__bar.is-not-started {
+  background: var(--state-not-started);
+  color: var(--ink);
+}
+.keel-timeline__bar.is-specified {
+  background: var(--state-specified);
+  color: var(--ink-strong);
+}
+.keel-timeline__bar.is-merged {
+  background: var(--state-merged);
+}
+.keel-timeline__bar.is-shipped {
+  background: var(--state-shipped);
+}
+.keel-timeline__bar.is-flagged {
+  box-shadow: inset 0 0 0 2px var(--flag);
+}
+.keel-timeline__bar.is-external {
+  background: transparent;
+  border: 1px dashed var(--line-strong);
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+.keel-timeline__empty {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-left: var(--space-2);
+}
+.keel-timeline__today {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink-strong);
+  pointer-events: none;
+}
