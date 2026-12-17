@@ -133,6 +133,12 @@ export const evidenceItem = pgTable(
     rawState: text(),
     landedCommit: text(),
     attrs: jsonb().$type<Record<string, unknown>>().notNull().default({}),
+    // The edges this item's latest snapshot declares, as source refs. evidence_edge holds the ones
+    // whose target is already known; these let an edge resolve when its target arrives later.
+    edgeRefs: jsonb()
+      .$type<{ kind: string; to: { kind: string; externalId: string } }[]>()
+      .notNull()
+      .default([]),
     openedAt: ts(),
     closedAt: ts(),
     // Tombstone. A 404 from the source counts as a delete.
@@ -142,6 +148,7 @@ export const evidenceItem = pgTable(
   (t) => [
     uniqueIndex("evidence_item_external_uq").on(t.sourceId, t.kind, t.externalId),
     index("evidence_item_scope_idx").on(t.sourceScopeId),
+    index("evidence_item_edge_refs_idx").using("gin", t.edgeRefs),
   ],
 );
 
