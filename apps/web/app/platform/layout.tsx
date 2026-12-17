@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { AppShell, type ShellGroup } from "@/components/app-shell";
-import { SignOutButton } from "@/components/sign-out-button";
+import { SideFoot } from "@/components/side-foot";
 import { appUrl } from "@/lib/auth";
 import { platformHref, requirePlatformAdmin } from "@/lib/platform";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar-cookie";
@@ -40,22 +40,17 @@ export default async function PlatformLayout({ children }: { children: React.Rea
           <span className="app-orgmark" aria-hidden="true">
             S
           </span>
-          <span className="keel-topbar__name">
-            Shipped <span className="keel-meta">master admin</span>
-          </span>
+          <span className="keel-topbar__name">Shipped</span>
         </a>
       }
       groups={groups}
       root={{ href: platformHref("/"), label: "Master admin" }}
       defaultCollapsed={collapsed}
-      actions={
-        <>
-          <a className="keel-btn keel-btn--quiet" href={appUrl("/")}>
-            Open the app
-          </a>
-          <span className="keel-meta">{session.user.email}</span>
-          <SignOutButton />
-        </>
+      foot={
+        <SideFoot
+          links={[{ href: appUrl("/"), label: "Open the app", icon: "app" }]}
+          who={session.user.email}
+        />
       }
     >
       {children}

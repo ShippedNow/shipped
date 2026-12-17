@@ -1,8 +1,8 @@
-import { TopNav } from "@/components/top-nav";
 import { requireOrgAdmin } from "@/lib/org";
 
 type Params = Promise<{ org: string }>;
 
+/** Admin pages are for organization admins. The sidebar's Organization group links to each. */
 export default async function AdminLayout({
   children,
   params,
@@ -10,17 +10,6 @@ export default async function AdminLayout({
   children: React.ReactNode;
   params: Params;
 }) {
-  const { href } = await requireOrgAdmin(params);
-  const links = [
-    { href: href("/admin/organization"), label: "Organization" },
-    { href: href("/admin/product-groups"), label: "Product groups" },
-    { href: href("/admin/users"), label: "Team" },
-    { href: href("/admin/github"), label: "GitHub" },
-  ];
-  return (
-    <>
-      <TopNav className="app-subnav" label="Admin" links={links} />
-      {children}
-    </>
-  );
+  await requireOrgAdmin(params);
+  return children;
 }
