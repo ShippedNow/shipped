@@ -1,4 +1,5 @@
 import { boolean, index, jsonb, real, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { user } from "./auth";
 import { createdAt, id, pgTable, ts, updatedAt } from "./columns";
 import { feature, organization } from "./planning";
 
@@ -210,7 +211,8 @@ export const link = pgTable(
     method: text({ enum: ["key", "tracker", "inherited", "suggested", "manual"] }).notNull(),
     confidence: real(),
     status: text({ enum: ["confirmed", "suggested", "rejected"] }).notNull(),
-    decidedBy: uuid(),
+    // Who confirmed or rejected it. Null for links a rule made on its own.
+    decidedBy: uuid().references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -229,7 +231,36 @@ export const workClass = pgTable("work_class", {
     .primaryKey()
     .references(() => evidenceItem.id, { onDelete: "cascade" }),
   category: text().notNull(),
-  setBy: uuid(),
+  setBy: uuid().references(() => user.id, { onDelete: "set null" }),
   isAutomatic: boolean().notNull().default(false),
   createdAt: createdAt(),
 });
+
+/**
+ * Maps an ADO or GitHub account to a Shipped user. Bot activity is ignored by the Stalled flag.
+ * user_id stays null until someone matches the account, or forever for bots.
+ */
+export const externalIdentity = pgTable(
+  "external_identity",
+  {
+    organizationId: uuid()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    id: id(),
+    sourceId: uuid()
+      .notNull()
+      .references(() => source.id, { onDelete: "cascade" }),
+    // The source's immutable account ID. login and displayName are mutable attributes.
+    externalId: text().notNull(),
+    login: text(),
+    displayName: text(),
+    userId: uuid().references(() => user.id, { onDelete: "set null" }),
+    isBot: boolean().notNull().default(false),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("external_identity_uq").on(t.sourceId, t.externalId),
+    index("external_identity_user_idx").on(t.userId),
+  ],
+);

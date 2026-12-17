@@ -1,4 +1,4 @@
-import { asSystem, type Db, schema, withOrg } from "@shipped/db";
+import { asSystem, type Db, schema, sql, withOrg } from "@shipped/db";
 import { createTestDatabase } from "@shipped/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -201,5 +201,33 @@ describe("membership", () => {
     await removeMember(acme, { userId: consultant.userId });
     expect((await listMembers(acme)).map((m) => m.name)).not.toContain("Consultant");
     expect((await listMemberships(db, consultant.userId)).map((o) => o.name)).toEqual(["Globex"]);
+  });
+});
+
+describe("every tenant table is protected", () => {
+  it("has row-level security enabled, forced, and a tenant_isolation policy", async () => {
+    const result = await db.execute<{
+      table: string;
+      enabled: boolean;
+      forced: boolean;
+      policy: boolean;
+    }>(sql`
+      select c.relname as "table",
+             c.relrowsecurity as enabled,
+             c.relforcerowsecurity as forced,
+             exists (select 1 from pg_policies p
+                     where p.tablename = c.relname and p.policyname = 'tenant_isolation') as policy
+      from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r'
+        and exists (select 1 from pg_attribute a
+                    where a.attrelid = c.oid and a.attname = 'organization_id' and not a.attisdropped)
+      order by 1`);
+    const rows = "rows" in result ? result.rows : result;
+    expect(rows.length).toBeGreaterThan(20);
+    const unprotected = rows
+      .filter((r) => !r.enabled || !r.forced || !r.policy)
+      .map((r) => r.table);
+    expect(unprotected).toEqual([]);
   });
 });
