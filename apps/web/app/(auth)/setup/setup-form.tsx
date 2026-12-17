@@ -2,6 +2,7 @@
 
 import { MIN_PASSWORD_LENGTH } from "@shipped/auth/rules";
 import { useActionState } from "react";
+import { ConfirmPasswordField } from "@/components/confirm-password-field";
 import { type SetupState, setupAction } from "./actions";
 
 export function SetupForm({ submit = "Create admin" }: { submit?: string }) {
@@ -45,6 +46,7 @@ export function SetupForm({ submit = "Create admin" }: { submit?: string }) {
         />
         <span className="keel-meta">At least {MIN_PASSWORD_LENGTH} characters.</span>
       </label>
+      <ConfirmPasswordField />
       {state.error ? (
         <p className="keel-alert" role="alert">
           {state.error}

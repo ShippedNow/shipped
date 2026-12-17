@@ -1,8 +1,9 @@
 "use client";
 
 import { authClient } from "@shipped/auth/client";
-import { MIN_PASSWORD_LENGTH, passwordProblem } from "@shipped/auth/rules";
+import { MIN_PASSWORD_LENGTH, newPasswordProblem } from "@shipped/auth/rules";
 import { useState } from "react";
+import { ConfirmPasswordField } from "@/components/confirm-password-field";
 
 export function SignUpForm() {
   const [error, setError] = useState<string | null>(null);
@@ -14,7 +15,7 @@ export function SignUpForm() {
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email")).trim();
     const password = String(form.get("password"));
-    const problem = passwordProblem(password);
+    const problem = newPasswordProblem(password, form.get("confirmPassword"));
     if (problem) return setError(problem);
     setPending(true);
     setError(null);
@@ -80,6 +81,7 @@ export function SignUpForm() {
         />
         <span className="keel-meta">At least {MIN_PASSWORD_LENGTH} characters.</span>
       </label>
+      <ConfirmPasswordField />
       {error ? (
         <p className="keel-alert" role="alert">
           {error}

@@ -2,6 +2,7 @@
 
 import { MIN_PASSWORD_LENGTH } from "@shipped/auth/rules";
 import { useActionState } from "react";
+import { ConfirmPasswordField } from "@/components/confirm-password-field";
 import type { FormState } from "@/lib/planning";
 import { setPasswordAction } from "../actions";
 
@@ -30,6 +31,7 @@ export function SetPasswordForm({ users }: { users: { id: string; label: string 
           required
         />
       </label>
+      <ConfirmPasswordField label="Confirm new password" />
       {state.error && (
         <p className="keel-alert" role="alert">
           {state.error}

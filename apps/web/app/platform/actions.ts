@@ -1,7 +1,7 @@
 "use server";
 
 import {
-  passwordProblem,
+  newPasswordProblem,
   removeDomainRule,
   setDomainRule,
   startImpersonation,
@@ -179,7 +179,7 @@ export async function setPasswordAction(_prev: FormState, form: FormData): Promi
   await requirePlatformAdmin();
   const userId = field(form, "userId");
   const newPassword = String(form.get("password") ?? "");
-  const problem = passwordProblem(newPassword);
+  const problem = newPasswordProblem(newPassword, form.get("confirmPassword"));
   if (problem) return { error: problem };
   return run(async () => {
     const h = await headers();

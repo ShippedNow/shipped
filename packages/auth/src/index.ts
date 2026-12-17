@@ -7,7 +7,13 @@ import { admin } from "better-auth/plugins";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem } from "./rules";
 import { authSchema } from "./schema-map";
 
-export { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem } from "./rules";
+export {
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  newPasswordProblem,
+  PASSWORDS_DIFFER,
+  passwordProblem,
+} from "./rules";
 
 // The admin plugin's routes do not apply emailAndPassword's length limits (Better Auth 1.7.29),
 // so they are checked here for every caller, HTTP or server.

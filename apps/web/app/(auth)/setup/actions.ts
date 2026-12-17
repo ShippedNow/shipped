@@ -1,6 +1,6 @@
 "use server";
 
-import { createFirstAdmin, passwordProblem } from "@shipped/auth";
+import { createFirstAdmin, newPasswordProblem } from "@shipped/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/lib/auth";
@@ -21,7 +21,7 @@ export async function setupAction(_prev: SetupState, form: FormData): Promise<Se
     return { error: "That setup code is not right.", values };
   }
   if (!name || !email) return { error: "Enter your name and email.", values };
-  const problem = passwordProblem(password);
+  const problem = newPasswordProblem(password, form.get("confirmPassword"));
   if (problem) return { error: problem, values };
 
   const hosted = mode() === "hosted";
