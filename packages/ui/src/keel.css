@@ -557,7 +557,7 @@ textarea.keel-input {
 }
 .keel-side__foot {
   margin-top: auto;
-  padding: var(--space-3) var(--space-2) 0;
+  padding: var(--space-3) 0 0;
   border-top: 1px solid var(--line);
 }
 .keel-side.is-collapsed {
@@ -571,7 +571,7 @@ textarea.keel-input {
 .keel-side.is-collapsed .keel-side__count,
 .keel-side.is-collapsed .keel-side__group > .keel-eyebrow,
 .keel-side.is-collapsed .keel-side__head .keel-topbar__name,
-.keel-side.is-collapsed .keel-side__head .keel-meta,
+.keel-side.is-collapsed .keel-side__head summary .keel-meta,
 .keel-side.is-collapsed .keel-side__foot-text {
   position: absolute;
   width: 1px;
@@ -581,6 +581,29 @@ textarea.keel-input {
   white-space: nowrap;
 }
 .keel .keel-side.is-collapsed .keel-side__group a:any-link {
+  justify-content: center;
+  min-height: 44px;
+  padding: 0;
+}
+/* A button in the sidebar, such as Sign out in the foot, looks like its links. */
+.keel .keel-side__group .keel-side__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-soft);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.keel .keel-side__group .keel-side__item:hover {
+  color: var(--ink-strong);
+}
+.keel .keel-side.is-collapsed .keel-side__group .keel-side__item {
   justify-content: center;
   min-height: 44px;
   padding: 0;

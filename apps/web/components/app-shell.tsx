@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { SIDEBAR_COOKIE } from "@/lib/sidebar-cookie";
 import { NavIcon, type NavIconName } from "./nav-icons";
 
@@ -15,9 +15,26 @@ function isCurrent(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** Words for path segments below a section, such as /features/new. Others show as written. */
+const SEGMENT_LABELS: Record<string, string> = { new: "New" };
+
+/** Breadcrumbs for the path below the current section, such as a feature key. */
+function crumbsBelow(pathname: string, base: string): { href: string; label: string }[] {
+  let href = base;
+  return pathname
+    .slice(base.length)
+    .split("/")
+    .filter(Boolean)
+    .map((segment) => {
+      href += `/${segment}`;
+      const words = decodeURIComponent(segment);
+      return { href, label: SEGMENT_LABELS[words] ?? words };
+    });
+}
+
 /**
- * The app shell from Keel: a collapsible sidebar on the left, a bar with breadcrumbs and the
- * person's actions, and the page. Collapsed, the sidebar is a 64px rail of icons; the choice is
+ * The app shell from Keel: a collapsible sidebar on the left (with the person's links and Sign
+ * out at its foot), breadcrumbs above the page, and the page. Collapsed, the sidebar is a 64px rail of icons; the choice is
  * kept in a cookie so the server renders it the same way. Below 900px the sidebar is hidden
  * behind a Menu button and opens expanded over the page.
  */
@@ -26,7 +43,7 @@ export function AppShell({
   head,
   groups,
   root,
-  actions,
+  foot,
   defaultCollapsed,
   children,
 }: {
@@ -37,8 +54,8 @@ export function AppShell({
   groups: ShellGroup[];
   /** First breadcrumb: the organization, or the admin area. */
   root: { href: string; label: string };
-  /** Shown at the right of the bar: setup, sign out and the like. */
-  actions: React.ReactNode;
+  /** Foot of the sidebar: setup, master admin, who is signed in, Sign out. */
+  foot: React.ReactNode;
   defaultCollapsed: boolean;
   children: React.ReactNode;
 }) {
@@ -78,7 +95,12 @@ export function AppShell({
   }
 
   const rail = collapsed && !narrow;
-  const current = groups.flatMap((g) => g.links).find((l) => isCurrent(pathname, l.href));
+  // The longest matching link wins, so /acme/admin/users marks Team rather than a shorter prefix.
+  const current = groups
+    .flatMap((g) => g.links)
+    .filter((l) => isCurrent(pathname, l.href))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  const below = current ? crumbsBelow(pathname, current.href) : [];
 
   return (
     <div className="app-shell" data-menu-open={menuOpen || undefined}>
@@ -89,7 +111,17 @@ export function AppShell({
       >
         <div className="keel-side__head">
           {head}
-          {!narrow && (
+          {narrow ? (
+            <button
+              type="button"
+              className="keel-side__toggle"
+              aria-label="Close menu"
+              title="Close menu"
+              onClick={() => setMenuOpen(false)}
+            >
+              <NavIcon name="close" />
+            </button>
+          ) : (
             <button
               type="button"
               className="keel-side__toggle"
@@ -119,6 +151,7 @@ export function AppShell({
             ))}
           </div>
         ))}
+        <div className="keel-side__foot">{foot}</div>
       </nav>
       {menuOpen && (
         <button
@@ -145,13 +178,26 @@ export function AppShell({
               <>
                 <Link href={root.href}>{root.label}</Link>
                 <span aria-hidden="true">/</span>
-                <span aria-current="page">{current.label}</span>
+                {below.length === 0 ? (
+                  <span aria-current="page">{current.label}</span>
+                ) : (
+                  <Link href={current.href}>{current.label}</Link>
+                )}
+                {below.map((crumb, i) => (
+                  <Fragment key={crumb.href}>
+                    <span aria-hidden="true">/</span>
+                    {i === below.length - 1 ? (
+                      <span aria-current="page">{crumb.label}</span>
+                    ) : (
+                      <Link href={crumb.href}>{crumb.label}</Link>
+                    )}
+                  </Fragment>
+                ))}
               </>
             ) : (
               <span aria-current="page">{root.label}</span>
             )}
           </nav>
-          <div className="app-user">{actions}</div>
         </header>
         <main className="app-main">{children}</main>
       </div>

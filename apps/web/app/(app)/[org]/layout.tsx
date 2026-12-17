@@ -1,10 +1,9 @@
 import { isOnboarded, listMemberships } from "@shipped/planning";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { AppShell, type ShellGroup } from "@/components/app-shell";
 import { OrgProvider } from "@/components/org-context";
 import { OrgSwitcher } from "@/components/org-switcher";
-import { SignOutButton } from "@/components/sign-out-button";
+import { type FootLink, SideFoot } from "@/components/side-foot";
 import { getDb } from "@/lib/db";
 import { orgCreation } from "@/lib/onboarding";
 import { requireOrg } from "@/lib/org";
@@ -40,8 +39,16 @@ export default async function OrgLayout({
   if (isAdmin)
     groups.push({
       label: "Organization",
-      links: [{ href: href("/admin"), label: "Admin", icon: "admin" }],
+      links: [
+        { href: href("/admin/users"), label: "Team", icon: "team" },
+        { href: href("/admin/product-groups"), label: "Product groups", icon: "product-groups" },
+        { href: href("/admin/github"), label: "GitHub", icon: "github" },
+        { href: href("/admin/organization"), label: "Settings", icon: "admin" },
+      ],
     });
+  const footLinks: FootLink[] = [];
+  if (setupOpen) footLinks.push({ href: href("/welcome"), label: "Finish setup", icon: "setup" });
+  if (platformAdmin) footLinks.push({ href: platformUrl(), label: "Master admin", icon: "admins" });
   const collapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed";
 
   return (
@@ -69,22 +76,7 @@ export default async function OrgLayout({
         groups={groups}
         root={{ href: href("/"), label: org.name }}
         defaultCollapsed={collapsed}
-        actions={
-          <>
-            {setupOpen && (
-              <Link className="keel-btn keel-btn--quiet" href={href("/welcome")}>
-                Finish setup
-              </Link>
-            )}
-            {platformAdmin && (
-              <a className="keel-btn keel-btn--quiet" href={platformUrl()}>
-                Master admin
-              </a>
-            )}
-            <span className="keel-meta">{session.user.name}</span>
-            <SignOutButton />
-          </>
-        }
+        foot={<SideFoot links={footLinks} who={session.user.name} />}
       >
         {children}
       </AppShell>

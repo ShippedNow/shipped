@@ -44,13 +44,6 @@ body.keel {
   gap: var(--space-3);
 }
 
-.app-user {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-
 .auth-main {
   min-height: 100vh;
   display: flex;
@@ -337,14 +330,27 @@ body.keel {
   display: flex;
   flex-direction: column;
 }
+/* The page header: breadcrumbs, and the Menu button on narrow screens. No top bar. */
 .app-shell__bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-4);
-  min-height: 61px;
-  padding: var(--space-2) var(--space-6);
-  border-bottom: 1px solid var(--line);
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-6) 0;
+}
+.app-shell__bar + .app-main {
+  padding-top: var(--space-4);
+}
+.app-side__who {
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 var(--space-2);
+}
+.keel-side.is-collapsed .app-side__who {
+  display: none;
 }
 .app-shell__body > .app-main {
   width: 100%;
@@ -377,7 +383,8 @@ body.keel {
     padding: 0;
     background: rgb(0 0 0 / 0.5);
   }
-  .app-shell__bar {
+  .app-shell__bar,
+  .app-shell__bar + .app-main {
     padding-inline: var(--space-4);
   }
 }
