@@ -3,6 +3,7 @@
 import { MIN_PASSWORD_LENGTH } from "@shipped/auth/rules";
 import Link from "next/link";
 import { useActionState } from "react";
+import { ConfirmPasswordField } from "@/components/confirm-password-field";
 import { SignOutButton } from "@/components/sign-out-button";
 import {
   type AcceptState,
@@ -59,6 +60,7 @@ export function AcceptForm({ token, defaultName }: { token: string; defaultName:
         />
         <span className="keel-meta">At least {MIN_PASSWORD_LENGTH} characters.</span>
       </label>
+      <ConfirmPasswordField />
       {state.error ? (
         <p className="keel-alert" role="alert">
           {state.error}

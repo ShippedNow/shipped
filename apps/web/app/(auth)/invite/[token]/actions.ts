@@ -1,6 +1,6 @@
 "use server";
 
-import { acceptInvitation, joinWithInvitation } from "@shipped/auth";
+import { acceptInvitation, joinWithInvitation, newPasswordProblem } from "@shipped/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/lib/auth";
@@ -24,6 +24,8 @@ export async function acceptInvitationAction(
   const token = String(form.get("token") ?? "");
   const name = String(form.get("name") ?? "");
   const password = String(form.get("password") ?? "");
+  const problem = newPasswordProblem(password, form.get("confirmPassword"));
+  if (problem) return { error: problem, field: "password", name };
   const result = await acceptInvitation(getAuth(), getDb(), { token, name, password });
   if (!result.ok)
     return {

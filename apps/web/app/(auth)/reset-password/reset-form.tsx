@@ -1,9 +1,10 @@
 "use client";
 
 import { authClient } from "@shipped/auth/client";
-import { MIN_PASSWORD_LENGTH, passwordProblem } from "@shipped/auth/rules";
+import { MIN_PASSWORD_LENGTH, newPasswordProblem } from "@shipped/auth/rules";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ConfirmPasswordField } from "@/components/confirm-password-field";
 
 export function ResetForm({ token }: { token: string }) {
   const router = useRouter();
@@ -12,8 +13,9 @@ export function ResetForm({ token }: { token: string }) {
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const newPassword = String(new FormData(event.currentTarget).get("password"));
-    const problem = passwordProblem(newPassword);
+    const form = new FormData(event.currentTarget);
+    const newPassword = String(form.get("password"));
+    const problem = newPasswordProblem(newPassword, form.get("confirmPassword"));
     if (problem) return setError(problem);
     setPending(true);
     setError(null);
@@ -44,6 +46,7 @@ export function ResetForm({ token }: { token: string }) {
         />
         <span className="keel-meta">At least {MIN_PASSWORD_LENGTH} characters.</span>
       </label>
+      <ConfirmPasswordField label="Confirm new password" />
       {error ? (
         <p className="keel-alert" role="alert">
           {error}
