@@ -20,7 +20,7 @@ export function platformHref(path = "/"): string {
   return p === "/" ? "/platform" : `/platform${p}`;
 }
 
-/** An absolute link to the admin area, for the app's sidebar. */
+/** An absolute link to the admin area, for the app's top bar. */
 export function platformUrl(): string {
   return platformOrigin() ?? "/platform";
 }

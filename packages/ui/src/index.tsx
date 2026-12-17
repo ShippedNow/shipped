@@ -28,36 +28,6 @@ function stateClass(state: FeatureState | "flagged"): string {
   return `is-${state.replace("_", "-")}`;
 }
 
-// Breadcrumbs ----------------------------------------------------------------------------------
-
-export type Crumb = { label: React.ReactNode; href?: string };
-
-/** The page header in the sidebar shell. The last crumb is the current page. */
-export function Crumbs({ items }: { items: Crumb[] }) {
-  return (
-    <nav className="keel-crumbs" aria-label="Breadcrumb">
-      {items.map((item, i) => {
-        const last = i === items.length - 1;
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: crumbs are positional
-          <span key={i} className="keel-cluster" style={{ gap: "var(--space-2)" }}>
-            {i > 0 && <span aria-hidden="true">/</span>}
-            {last ? (
-              <span aria-current="page">{item.label}</span>
-            ) : item.href ? (
-              <a className="keel-crumbs__link" href={item.href}>
-                {item.label}
-              </a>
-            ) : (
-              <span>{item.label}</span>
-            )}
-          </span>
-        );
-      })}
-    </nav>
-  );
-}
-
 // Stage strip ----------------------------------------------------------------------------------
 
 export type Stage = {

@@ -4,22 +4,14 @@ import { authClient } from "@shipped/auth/client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export function SignOutButton({
-  className = "keel-btn",
-  children,
-}: {
-  className?: string;
-  /** Replaces the plain "Sign out" text, for example with an icon and a label. */
-  children?: React.ReactNode;
-}) {
+export function SignOutButton() {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   return (
     <button
       type="button"
-      className={className}
+      className="keel-btn"
       disabled={pending}
-      title="Sign out"
       onClick={async () => {
         setPending(true);
         await authClient.signOut();
@@ -27,7 +19,7 @@ export function SignOutButton({
         router.refresh();
       }}
     >
-      {children ?? "Sign out"}
+      Sign out
     </button>
   );
 }

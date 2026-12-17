@@ -16,7 +16,7 @@ function Mark({ name }: { name: string }) {
 }
 
 /**
- * The organization menu at the top of the sidebar, like Slack's workspace switcher: the current
+ * The organization menu in the top bar, like Slack's workspace switcher: the current
  * organization, every other one the person belongs to, and a way to create another. With a
  * single organization and no way to create more, it is just the name.
  */

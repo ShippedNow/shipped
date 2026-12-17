@@ -290,8 +290,6 @@
   background: var(--state-shipped);
 }
 
-/* The top bar is retired as the app shell (Dec 2026): the sidebar replaced it. keel-topbar__name
-   is still the product name on sign-in screens and the organization name in the sidebar. */
 .keel-topbar {
   display: flex;
   flex-wrap: wrap;
@@ -341,7 +339,7 @@
   background: var(--accent);
 }
 
-/* Forms. Added with sign-in; not yet in the Keel design system artifact. */
+/* Forms. */
 .keel-form {
   display: flex;
   flex-direction: column;
@@ -476,8 +474,7 @@ textarea.keel-input {
   font-size: 13px;
 }
 
-/* Sidebar: the app shell (chosen Dec 2026, replacing the top bar). Sections down the left, the
-   organization at the top, status at the foot. Collapsed, it is a 64px rail of icons. */
+/* Sidebar: the app shell. Sections down the left; collapses to a 64px rail of icons. */
 .keel-side {
   display: flex;
   flex-direction: column;
@@ -493,22 +490,7 @@ textarea.keel-input {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-}
-.keel-side__toggle {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--ink-soft);
-  cursor: pointer;
-}
-.keel-side__toggle:hover {
-  color: var(--ink-strong);
-  border-color: var(--muted);
+  min-height: 36px;
 }
 .keel-side__group {
   display: flex;
@@ -518,38 +500,34 @@ textarea.keel-input {
 .keel-side__group > .keel-eyebrow {
   padding: 0 var(--space-2) var(--space-1);
 }
+/* biome-ignore lint/style/noDescendingSpecificity: sidebar and breadcrumb links never sit inside tables or the top bar. */
+.keel .keel-side__group a:any-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-md);
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+.keel .keel-side__group a:any-link:hover {
+  color: var(--ink-strong);
+}
+.keel .keel-side__group a:any-link[aria-current="page"] {
+  background: var(--surface-raised);
+  color: var(--ink-strong);
+  font-weight: 600;
+}
 .keel-side__icon {
   flex: none;
   width: 20px;
   height: 20px;
-  stroke: currentColor;
   fill: none;
+  stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-.keel .keel-side__item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 36px;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--ink-soft);
-  font: inherit;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-.keel .keel-side__item:hover {
-  color: var(--ink-strong);
-}
-.keel .keel-side__item[aria-current="page"] {
-  background: var(--surface-raised);
-  color: var(--ink-strong);
-  font-weight: 600;
 }
 .keel-side__count {
   margin-left: auto;
@@ -560,23 +538,31 @@ textarea.keel-input {
 .keel-side__count.is-flagged {
   color: var(--flag);
 }
+.keel-side__toggle {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.keel-side__toggle:hover {
+  border-color: var(--muted);
+  color: var(--ink-strong);
+}
 .keel-side__foot {
   margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--space-3) 0 0;
+  padding: var(--space-3) var(--space-2) 0;
   border-top: 1px solid var(--line);
-}
-.keel-side__foot > .keel-sync,
-.keel-side__foot > .keel-meta {
-  margin: 0;
-  padding: 0 var(--space-2);
 }
 .keel-side.is-collapsed {
   width: 64px;
   padding-inline: var(--space-2);
-  align-items: center;
 }
 .keel-side.is-collapsed .keel-side__head {
   flex-direction: column;
@@ -584,7 +570,8 @@ textarea.keel-input {
 .keel-side.is-collapsed .keel-side__label,
 .keel-side.is-collapsed .keel-side__count,
 .keel-side.is-collapsed .keel-side__group > .keel-eyebrow,
-.keel-side.is-collapsed .keel-topbar__name,
+.keel-side.is-collapsed .keel-side__head .keel-topbar__name,
+.keel-side.is-collapsed .keel-side__head .keel-meta,
 .keel-side.is-collapsed .keel-side__foot-text {
   position: absolute;
   width: 1px;
@@ -593,40 +580,31 @@ textarea.keel-input {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.keel-side.is-collapsed .keel-side__group,
-.keel-side.is-collapsed .keel-side__foot {
-  width: 100%;
-}
-.keel .keel-side.is-collapsed .keel-side__item {
+.keel .keel-side.is-collapsed .keel-side__group a:any-link {
   justify-content: center;
-  padding: 0;
   min-height: 44px;
-}
-.keel-side.is-collapsed .keel-side__foot > .keel-sync,
-.keel-side.is-collapsed .keel-side__foot > .keel-meta {
   padding: 0;
-  justify-content: center;
 }
 @media (prefers-reduced-motion: reduce) {
   .keel-side {
     transition: none;
   }
 }
-
-/* Breadcrumbs: the page header in the sidebar shell. */
 .keel-crumbs {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   font-size: 13px;
   color: var(--muted);
 }
-.keel .keel-crumbs__link {
+/* biome-ignore lint/style/noDescendingSpecificity: sidebar and breadcrumb links never sit inside tables or the top bar. */
+.keel .keel-crumbs a:any-link {
   color: var(--muted);
   text-decoration: none;
 }
-.keel .keel-crumbs__link:hover {
+/* biome-ignore lint/style/noDescendingSpecificity: sidebar and breadcrumb links never sit inside tables or the top bar. */
+.keel .keel-crumbs a:any-link:hover {
   color: var(--ink-strong);
 }
 .keel-crumbs [aria-current="page"] {
