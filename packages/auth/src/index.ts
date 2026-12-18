@@ -60,6 +60,11 @@ export type AuthConfig = {
   email?: {
     sendVerification: (to: { email: string; name: string }, url: string) => Promise<void>;
     sendPasswordReset: (to: { email: string; name: string }, url: string) => Promise<void>;
+    /**
+     * Someone signed up with an address that already has a login. The response doesn't say so
+     * (that would tell anyone which addresses have accounts), so the owner is told by email.
+     */
+    sendExistingAccount: (to: { email: string; name: string }, signInUrl: string) => Promise<void>;
   };
 };
 
@@ -94,6 +99,16 @@ export function createAuth(config: AuthConfig) {
         ? async ({ user, url }) =>
             email.sendPasswordReset({ email: user.email, name: user.name }, url)
         : undefined,
+      // Better Auth answers sign-up for a taken address with the same generic success, and
+      // sends nothing; without this the owner waits for a confirmation that never comes.
+      onExistingUserSignUp:
+        signUp && email
+          ? async ({ user }) =>
+              email.sendExistingAccount(
+                { email: user.email, name: user.name },
+                new URL("/sign-in", config.baseURL).toString(),
+              )
+          : undefined,
       resetPasswordTokenExpiresIn: 60 * 60,
       minPasswordLength: MIN_PASSWORD_LENGTH,
       maxPasswordLength: MAX_PASSWORD_LENGTH,

@@ -54,6 +54,29 @@ export function resetPasswordMessage(to: { email: string; name: string }, url: s
   };
 }
 
+/**
+ * Sign-up with an address that already has a login. The sign-up page answers the same either
+ * way, so this email is how the owner learns they should sign in instead.
+ */
+export function existingAccountMessage(
+  to: { email: string; name: string },
+  signInUrl: string,
+): Message {
+  const lines = [
+    `Hi ${to.name},`,
+    "Someone tried to create a Shipped account with this email address, but it already has one.",
+    "Sign in with your password. If you've forgotten it, choose “Forgot your password?” on the sign-in page.",
+  ];
+  const footer = "If it wasn't you, ignore this email; nothing about your account has changed.";
+  return {
+    to: to.email,
+    subject: "You already have a Shipped account",
+    text: text(lines, signInUrl, footer),
+    html: html(lines, { url: signInUrl, label: "Sign in" }, footer),
+    tag: "existing-account",
+  };
+}
+
 export function invitationMessage(
   to: string,
   input: { organization: string; inviter: string; url: string; days: number },
