@@ -2,12 +2,24 @@
 
 import { authClient } from "@shipped/auth/client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { takeSignInEmail } from "@/lib/sign-in-email";
 
 export function SignInForm({ next }: { next: string }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  // Arriving from sign-up with an address that already has a login: fill it in.
+  useEffect(() => {
+    const email = takeSignInEmail();
+    if (email && emailRef.current && !emailRef.current.value) {
+      emailRef.current.value = email;
+      passwordRef.current?.focus();
+    }
+  }, []);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,11 +49,19 @@ export function SignInForm({ next }: { next: string }) {
     <form className="keel-form" onSubmit={onSubmit}>
       <label className="keel-field">
         <span className="keel-field__label">Email</span>
-        <input className="keel-input" name="email" type="email" autoComplete="username" required />
+        <input
+          ref={emailRef}
+          className="keel-input"
+          name="email"
+          type="email"
+          autoComplete="username"
+          required
+        />
       </label>
       <label className="keel-field">
         <span className="keel-field__label">Password</span>
         <input
+          ref={passwordRef}
           className="keel-input"
           name="password"
           type="password"

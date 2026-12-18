@@ -27,3 +27,6 @@ export function newPasswordProblem(password: unknown, confirmation: unknown): st
     return "Type the password again to confirm it.";
   return password === confirmation ? null : PASSWORDS_DIFFER;
 }
+
+/** The error code sign-up answers with when the address already has a login (see index.ts). */
+export const ACCOUNT_EXISTS = "USER_ALREADY_EXISTS";

@@ -40,11 +40,7 @@ beforeAll(async () => {
     secret: "test-secret-".repeat(4),
     signUp: true,
     signUpGuard: (email) => workEmailProblem(db, email),
-    email: {
-      sendVerification: async () => {},
-      sendPasswordReset: async () => {},
-      sendExistingAccount: async () => {},
-    },
+    email: { sendVerification: async () => {}, sendPasswordReset: async () => {} },
   });
   const r = await createFirstAdmin(auth, db, {
     name: "Ops",

@@ -1,7 +1,7 @@
 import type { Db } from "@shipped/db";
 import { createTestDatabase } from "@shipped/db/testing";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { type Auth, createAuth, createFirstAdmin } from "./index";
+import { ACCOUNT_EXISTS, type Auth, createAuth, createFirstAdmin } from "./index";
 
 const BASE = "http://localhost:3000";
 
@@ -9,7 +9,7 @@ let db: Db;
 let drop: () => Promise<void>;
 let hosted: Auth;
 let selfHosted: Auth;
-const sent: { kind: "verify" | "reset" | "existing"; email: string; url: string }[] = [];
+const sent: { kind: "verify" | "reset"; email: string; url: string }[] = [];
 
 function call(auth: Auth, path: string, body: unknown, ip = "203.0.113.9") {
   return auth.handler(
@@ -21,7 +21,7 @@ function call(auth: Auth, path: string, body: unknown, ip = "203.0.113.9") {
   );
 }
 
-function last(kind: "verify" | "reset" | "existing", email: string): string {
+function last(kind: "verify" | "reset", email: string): string {
   const m = [...sent].reverse().find((s) => s.kind === kind && s.email === email);
   if (!m) throw new Error(`no ${kind} email to ${email}`);
   return m.url;
@@ -35,9 +35,6 @@ beforeAll(async () => {
     },
     sendPasswordReset: async (to: { email: string }, url: string) => {
       sent.push({ kind: "reset", email: to.email, url });
-    },
-    sendExistingAccount: async (to: { email: string }, url: string) => {
-      sent.push({ kind: "existing", email: to.email, url });
     },
   };
   const secret = "test-secret-".repeat(4);
@@ -92,20 +89,19 @@ describe("public sign-up (hosted)", () => {
     expect(res.status).toBe(400);
   });
 
-  test("a taken address gets the same answer, and its owner an email to sign in", async () => {
+  test("a taken address is told to sign in, and nothing is sent or changed", async () => {
     const before = sent.length;
+    // Case and spacing don't hide an existing login.
     const res = await call(
       hosted,
       "/sign-up/email",
-      { name: "Ada again", email: "ada@example.test", password: "another long password" },
+      { name: "Ada again", email: "  ADA@example.test ", password: "another long password" },
       "203.0.113.13",
     );
-    // Same as a new address: 200, no session, so sign-up can't tell anyone who has a login.
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ code: ACCOUNT_EXISTS });
     expect(res.headers.getSetCookie().join(";")).not.toContain("session_token=");
-    const mail = sent.slice(before);
-    expect(mail.map((m) => m.kind)).toEqual(["existing"]);
-    expect(last("existing", "ada@example.test")).toBe(`${BASE}/sign-in`);
+    expect(sent.length).toBe(before);
 
     // The existing password still works; the attempt changed nothing.
     const ok = await call(
