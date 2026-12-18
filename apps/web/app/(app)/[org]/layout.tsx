@@ -28,11 +28,13 @@ export default async function OrgLayout({
   const groups: ShellGroup[] = [
     {
       label: "Plan",
+      // Highest level first: goals, the initiatives toward them, the releases that carry
+      // features, then the features themselves.
       links: [
-        { href: href("/features"), label: "Features", icon: "features" },
+        { href: href("/goals"), label: labels.goals, icon: "goals" },
         { href: href("/initiatives"), label: "Initiatives", icon: "initiatives" },
         { href: href("/releases"), label: "Releases", icon: "releases" },
-        { href: href("/goals"), label: labels.goals, icon: "goals" },
+        { href: href("/features"), label: "Features", icon: "features" },
       ],
     },
   ];
