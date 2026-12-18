@@ -1,5 +1,5 @@
 import { type Auth, createAuth, emailDomain, workEmailProblem } from "@shipped/auth";
-import { existingAccountMessage, resetPasswordMessage, verifyEmailMessage } from "@shipped/email";
+import { resetPasswordMessage, verifyEmailMessage } from "@shipped/email";
 import { domainJoinOpen, findOrganizationByDomain } from "@shipped/planning";
 import { getDb } from "./db";
 import { getMailer } from "./email";
@@ -38,8 +38,6 @@ function authEmail() {
       mailer.send(verifyEmailMessage(to, url)),
     sendPasswordReset: (to: { email: string; name: string }, url: string) =>
       mailer.send(resetPasswordMessage(to, url)),
-    sendExistingAccount: (to: { email: string; name: string }, signInUrl: string) =>
-      mailer.send(existingAccountMessage(to, signInUrl)),
   };
 }
 

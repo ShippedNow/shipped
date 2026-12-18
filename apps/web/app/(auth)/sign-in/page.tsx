@@ -30,6 +30,9 @@ export default async function SignInPage({
       {params.created ? <p>Your admin account is ready. Sign in with it.</p> : null}
       {params.joined ? <p>Your account is ready. Sign in with the password you chose.</p> : null}
       {params.reset ? <p role="status">Password changed. Sign in with the new one.</p> : null}
+      {params.exists ? (
+        <p role="status">That email already has a Shipped account. Sign in with it instead.</p>
+      ) : null}
       <SignInForm next={next} />
       <p className="keel-meta">
         {passwordResetAvailable() && <Link href="/forgot-password">Forgot your password?</Link>}

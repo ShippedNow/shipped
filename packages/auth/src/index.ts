@@ -4,10 +4,11 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { admin } from "better-auth/plugins";
-import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem } from "./rules";
+import { ACCOUNT_EXISTS, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, passwordProblem } from "./rules";
 import { authSchema } from "./schema-map";
 
 export {
+  ACCOUNT_EXISTS,
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
   newPasswordProblem,
@@ -19,7 +20,7 @@ export {
 // so they are checked here for every caller, HTTP or server.
 const ADMIN_PASSWORD_PATHS = new Set(["/admin/create-user", "/admin/set-user-password"]);
 
-function beforeHook(signUpGuard: AuthConfig["signUpGuard"]) {
+function beforeHook(signUp: boolean, signUpGuard: AuthConfig["signUpGuard"]) {
   return createAuthMiddleware(async (ctx) => {
     if (ADMIN_PASSWORD_PATHS.has(ctx.path)) {
       const body = ctx.body as { password?: unknown; newPassword?: unknown } | undefined;
@@ -28,9 +29,21 @@ function beforeHook(signUpGuard: AuthConfig["signUpGuard"]) {
       if (problem) throw new APIError("BAD_REQUEST", { message: problem });
     }
     // On the endpoint itself, not only the form, so calling the API directly gets the same answer.
-    if (ctx.path === "/sign-up/email" && signUpGuard) {
-      const email = (ctx.body as { email?: unknown } | undefined)?.email;
-      const problem = await signUpGuard(typeof email === "string" ? email : "");
+    if (ctx.path === "/sign-up/email" && signUp) {
+      const raw = (ctx.body as { email?: unknown } | undefined)?.email;
+      const email = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+      // A taken address is told to sign in. Better Auth would answer with a generic success
+      // (email confirmation is on), which hides who has a login but leaves the owner waiting
+      // for an email that never comes. Shipped chose to say so (#62): sign-up is work email
+      // only and rate limited. Checked before the work-email rules, so an existing login at an
+      // invitation-only company is still sent to sign in.
+      if (email && (await ctx.context.internalAdapter.findUserByEmail(email))) {
+        throw new APIError("UNPROCESSABLE_ENTITY", {
+          message: "That email already has an account. Sign in instead.",
+          code: ACCOUNT_EXISTS,
+        });
+      }
+      const problem = signUpGuard ? await signUpGuard(email) : null;
       if (problem) throw new APIError("BAD_REQUEST", { message: problem, code: "SIGN_UP_REFUSED" });
     }
   });
@@ -60,11 +73,6 @@ export type AuthConfig = {
   email?: {
     sendVerification: (to: { email: string; name: string }, url: string) => Promise<void>;
     sendPasswordReset: (to: { email: string; name: string }, url: string) => Promise<void>;
-    /**
-     * Someone signed up with an address that already has a login. The response doesn't say so
-     * (that would tell anyone which addresses have accounts), so the owner is told by email.
-     */
-    sendExistingAccount: (to: { email: string; name: string }, signInUrl: string) => Promise<void>;
   };
 };
 
@@ -99,16 +107,6 @@ export function createAuth(config: AuthConfig) {
         ? async ({ user, url }) =>
             email.sendPasswordReset({ email: user.email, name: user.name }, url)
         : undefined,
-      // Better Auth answers sign-up for a taken address with the same generic success, and
-      // sends nothing; without this the owner waits for a confirmation that never comes.
-      onExistingUserSignUp:
-        signUp && email
-          ? async ({ user }) =>
-              email.sendExistingAccount(
-                { email: user.email, name: user.name },
-                new URL("/sign-in", config.baseURL).toString(),
-              )
-          : undefined,
       resetPasswordTokenExpiresIn: 60 * 60,
       minPasswordLength: MIN_PASSWORD_LENGTH,
       maxPasswordLength: MAX_PASSWORD_LENGTH,
@@ -143,7 +141,7 @@ export function createAuth(config: AuthConfig) {
         "/send-verification-email": { window: 60, max: 3 },
       },
     },
-    hooks: { before: beforeHook(config.signUpGuard) },
+    hooks: { before: beforeHook(signUp, config.signUpGuard) },
     plugins: [
       admin({ defaultRole: "user", adminRoles: ["admin"] }),
       // Must stay last: it copies cookies set by every other plugin onto the Next response.

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   EmailError,
-  existingAccountMessage,
   invitationMessage,
   logMailer,
   postmarkMailer,
@@ -64,18 +63,6 @@ describe("templates", () => {
     expect(m.html).toContain("&lt;Acme&gt;");
     expect(m.html).toContain("Ada &amp; co");
     expect(m.text).toContain("https://app/invite/t");
-  });
-
-  it("tell an existing account holder to sign in, with the link in both parts", () => {
-    const m = existingAccountMessage(
-      { email: "ada@x.test", name: "Ada <3" },
-      "https://app.shipped.now/sign-in",
-    );
-    expect(m).toMatchObject({ to: "ada@x.test", tag: "existing-account" });
-    expect(m.subject).toBe("You already have a Shipped account");
-    expect(m.text).toContain("https://app.shipped.now/sign-in");
-    expect(m.html).toContain('href="https://app.shipped.now/sign-in"');
-    expect(m.html).toContain("Ada &lt;3");
   });
 
   it("the log mailer prints the link for local development", async () => {

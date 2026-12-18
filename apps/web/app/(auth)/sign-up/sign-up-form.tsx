@@ -1,11 +1,14 @@
 "use client";
 
 import { authClient } from "@shipped/auth/client";
-import { MIN_PASSWORD_LENGTH, newPasswordProblem } from "@shipped/auth/rules";
+import { ACCOUNT_EXISTS, MIN_PASSWORD_LENGTH, newPasswordProblem } from "@shipped/auth/rules";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmPasswordField } from "@/components/confirm-password-field";
+import { handOverSignInEmail } from "@/lib/sign-in-email";
 
 export function SignUpForm() {
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -26,14 +29,18 @@ export function SignUpForm() {
       // Where the confirmation link lands, signed in.
       callbackURL: "/",
     });
+    if (error?.code === ACCOUNT_EXISTS) {
+      // Already has a login: straight to sign-in, with the address filled in there.
+      handOverSignInEmail(email);
+      router.push("/sign-in?exists=1");
+      return;
+    }
     setPending(false);
     if (error) {
       setError(
         error.status === 429
           ? "Too many attempts. Wait a minute and try again."
-          : error.code === "USER_ALREADY_EXISTS" || error.status === 422
-            ? "That email already has an account. Sign in instead, or reset the password."
-            : (error.message ?? "Could not create the account."),
+          : (error.message ?? "Could not create the account."),
       );
       return;
     }
@@ -43,16 +50,11 @@ export function SignUpForm() {
   if (sentTo)
     return (
       <div className="keel-stack" role="status">
-        {/* The same words whether or not the address already has a login, so this page never
-            tells anyone who has an account. The email itself says which case it is. */}
         <p>
-          Check your email. We sent a message to <strong>{sentTo}</strong> with the next step: a
-          link to confirm your address, or, if it already has an account, a link to sign in.
+          We sent a confirmation link to <strong>{sentTo}</strong>. Open it to finish; it works for
+          an hour.
         </p>
-        <p className="keel-meta">
-          Nothing arrived? Check spam. Confirmation links work for an hour; sign in to get a new
-          one.
-        </p>
+        <p className="keel-meta">Nothing arrived? Check spam, or sign in to get a new link.</p>
       </div>
     );
 
