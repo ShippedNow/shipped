@@ -43,11 +43,16 @@ export function SignUpForm() {
   if (sentTo)
     return (
       <div className="keel-stack" role="status">
+        {/* The same words whether or not the address already has a login, so this page never
+            tells anyone who has an account. The email itself says which case it is. */}
         <p>
-          We sent a confirmation link to <strong>{sentTo}</strong>. Open it to finish; it works for
-          an hour.
+          Check your email. We sent a message to <strong>{sentTo}</strong> with the next step: a
+          link to confirm your address, or, if it already has an account, a link to sign in.
         </p>
-        <p className="keel-meta">Nothing arrived? Check spam, or sign in to get a new link.</p>
+        <p className="keel-meta">
+          Nothing arrived? Check spam. Confirmation links work for an hour; sign in to get a new
+          one.
+        </p>
       </div>
     );
 
