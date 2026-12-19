@@ -23,6 +23,7 @@ import {
   listInitiativeGoalIds,
   type PlanningContext,
   PlanningError,
+  prefixFromName,
   removeDependency,
   settingsOf,
   updateFeature,
@@ -106,14 +107,24 @@ describe("organization", () => {
     expect(await findMembershipBySlug(db, "acme-corp", admin.actor.userId)).toMatchObject({
       role: "admin",
     });
-    // A second organization with the same name gets the next free slug.
-    const again = await createOrganization(actor, { name: "Acme Corp", featureKeyPrefix: "ACM" });
+    // A second organization with the same name gets the next free slug, and without a prefix
+    // one is made from the name.
+    const again = await createOrganization(actor, { name: "Acme Corp" });
     expect(again.slug).toBe("acme-corp-2");
+    expect(again.featureKeyPrefix).toBe("ACM");
     await fails(
       createOrganization(actor, { name: "X", slug: "acme-corp", featureKeyPrefix: "XX" }),
       "invalid",
       "slug",
     );
+  });
+
+  it("makes a key prefix from the name", () => {
+    expect(prefixFromName("Palouse")).toBe("PAL");
+    expect(prefixFromName("1st Plate")).toBe("STP");
+    expect(prefixFromName("Café Q")).toBe("CAF");
+    expect(prefixFromName("42")).toBe("ORG");
+    expect(prefixFromName("X")).toBe("ORG");
   });
 
   it("only admins change organization settings", async () => {

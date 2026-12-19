@@ -168,15 +168,15 @@ Local email and password, through Better Auth. Entra SSO comes later as a second
 Goals, initiatives, features, releases, dependencies and product groups (PLN-1, PLN-2). Every
 read and write goes through `@shipped/planning`, which the MCP tools will call too.
 
-- After an organization is created, `/<org>/welcome` walks its admin through setup: check the
-  name and feature key prefix, add product groups, invite the team, set goals, and add the first
-  initiatives. Each step shows as done from the data itself; any step can be skipped. Until an
-  admin presses Finish, admins land on `/welcome` and see a "Finish setup" link.
+- After an organization is created, `/<org>/welcome` walks its admin through setup one question
+  per screen: product groups (at least one), the team, goals and the first initiative, then a
+  summary. Until an admin presses Finish, admins land on `/welcome` and see a "Finish setup" link.
 - Admins can rename goals (to Objectives, Outcomes, OKRs…) under Admin → Organization. The label
   is stored in `organization.settings` and used across the UI; keys and the API keep fixed names.
 - Feature keys are `<prefix>-<number>`, like `SHP-142`; initiative keys are `<prefix>-I<number>`.
   Keys carry no product group, because features move between groups, and never change. The
-  prefix can change until the first key is issued. See
+  prefix is made from the organization name (Palouse gives PAL) and can change under Admin →
+  Organization until the first key is issued. See
   [docs/decisions/0001-feature-keys.md](docs/decisions/0001-feature-keys.md).
 - Nothing is deleted. Items are archived and stay readable; dependencies are the exception and
   can be removed.
