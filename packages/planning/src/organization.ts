@@ -29,7 +29,8 @@ const slugField = z.preprocess(
 const createInput = z.object({
   name: requiredText("name", NAME_MAX),
   slug: slugField,
-  featureKeyPrefix: prefixField,
+  // Made from the name when left out; an admin can change it until the first key is issued.
+  featureKeyPrefix: prefixField.optional(),
 });
 
 const labelField = (label: string) =>
@@ -107,6 +108,20 @@ function slugify(name: string): string {
     .slice(0, 40)
     .replace(/-+$/, "");
   return slug || "org";
+}
+
+/**
+ * A key prefix made from an organization name: the first three letters or digits from its first
+ * letter on, so "Palouse" gives PAL and "1st Plate" gives STP. Falls back to ORG.
+ */
+export function prefixFromName(name: string): string {
+  const chars = name
+    .normalize("NFKD")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+  const start = chars.search(/[A-Z]/);
+  const prefix = start < 0 ? "" : chars.slice(start, start + 3);
+  return prefix.length >= 2 ? prefix : "ORG";
 }
 
 /** Whether any feature or initiative key has been issued, which fixes the prefix. */
@@ -218,7 +233,12 @@ export async function createOrganization(
     }
     const [org] = await tx
       .insert(schema.organization)
-      .values({ name: data.name, slug, domain, featureKeyPrefix: data.featureKeyPrefix })
+      .values({
+        name: data.name,
+        slug,
+        domain,
+        featureKeyPrefix: data.featureKeyPrefix ?? prefixFromName(data.name),
+      })
       .returning()
       .catch((err: unknown) => {
         // Two people from one domain at the same moment: the unique index settles it.

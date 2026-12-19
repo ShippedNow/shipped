@@ -83,15 +83,6 @@ export default async function NewOrganizationPage() {
                 placeholder="acme"
                 mono
               />
-              <TextField
-                name="featureKeyPrefix"
-                label="Feature key prefix"
-                hint="2 to 6 letters or digits, like SHP. Keys look like SHP-142."
-                maxLength={6}
-                placeholder="SHP"
-                mono
-                required
-              />
             </ActionForm>
           </>
         ) : (
